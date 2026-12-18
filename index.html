@@ -95,6 +95,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   .pc.b{fill:var(--bp);stroke:var(--bpe)}
   .pc.mine{cursor:grab;touch-action:none}
   .pc.sel{stroke:var(--acc);stroke-width:6}
+  .pc.b.sel{stroke:var(--blue)}
   .pc.lock{stroke:var(--red);stroke-width:6;animation:pulse 1s ease-in-out infinite alternate}
   @keyframes pulse{from{stroke-opacity:1}to{stroke-opacity:.35}}
   .tg{fill:var(--acc);fill-opacity:.18;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:6 5;cursor:pointer}
@@ -103,6 +104,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   .tg.first{fill:var(--green);stroke:var(--green);stroke-width:6;stroke-dasharray:none;animation:pulse 1s ease-in-out infinite alternate}
   .last{fill:var(--acc);pointer-events:none}
   .lastring{fill:none;stroke:var(--acc);stroke-width:3.5;pointer-events:none}
+  .last.bl{fill:var(--blue)}.lastring.bl{stroke:var(--blue)}
   .num{font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   .num.w{fill:#161616}.num.b{fill:var(--wp)}
   .grid{fill:none;stroke:var(--line);stroke-width:1.2;opacity:.55;pointer-events:none}
@@ -130,10 +132,11 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   .stack.b .rp{background:var(--bpe)}.stack.b .rp::after{background:var(--bp)}
   .rp:enabled{cursor:grab}.rp:enabled:hover{transform:translateY(-2px)}
   .rp[aria-pressed=true]{background:var(--acc)!important;padding:3px}
+  .stack.b .rp[aria-pressed=true]{background:var(--blue)!important}
   .rp:disabled{opacity:.85}
   #ghost{position:fixed;left:0;top:0;width:52px;height:60px;padding:3px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);pointer-events:none;display:none;z-index:9;opacity:.9;background:var(--acc)}
   #ghost::after{content:"";display:block;width:100%;height:100%;clip-path:inherit}
-  #ghost.w::after{background:var(--wp)}#ghost.b::after{background:var(--bp)}
+  #ghost.b{background:var(--blue)}#ghost.w::after{background:var(--wp)}#ghost.b::after{background:var(--bp)}
   #log{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto;font-size:14px;display:grid;grid-template-columns:2.2em 1fr 1fr;gap:2px 8px}
   #log li{display:contents}
   #log .n{color:var(--mut)}
@@ -700,7 +703,7 @@ function render() {
     h += `<polygon class="${cls}" data-c="${p}" points="${hexPts(x, y, S * 0.93)}"${mine ? ` tabindex="0" role="button" aria-label="${NAMES[c]} piece ${ids.get(p)?.slice(1) ?? ''}"` : ''}/>`;
     if (showNums && ids.has(p)) h += `<text class="num ${c ? 'b' : 'w'}" x="${x}" y="${y}">${ids.get(p).slice(1)}</text>`;
   }
-  if (last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); h += showNums ? `<circle class="lastring" cx="${x}" cy="${y}" r="15"/>` : `<circle class="last" cx="${x}" cy="${y}" r="5"/>`; }
+  if (last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); const bl = board.side === 0 ? ' bl' : ''; h += showNums ? `<circle class="lastring${bl}" cx="${x}" cy="${y}" r="15"/>` : `<circle class="last${bl}" cx="${x}" cy="${y}" r="5"/>`; }
   for (const t of targets) { const [x, y] = pos(t, ref); h += `<polygon class="tg${board.ply === 0 ? ' first' : board.side ? ' bl' : ''}" data-t="${t}" points="${hexPts(x, y, S * 0.86)}" tabindex="0" role="button" aria-label="Move here"/>`; }
   svg.innerHTML = h;
   // status
