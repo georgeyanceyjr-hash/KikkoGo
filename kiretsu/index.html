@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiretsu</title>
+<meta name="description" content="Kiretsu (亀裂): build the group together, then break it apart. A two-player hexagon strategy game. Play a bot or a friend in your browser.">
+<meta property="og:title" content="Kiretsu · Build it up. Break it apart.">
+<meta property="og:description" content="A two-player hexagon game: place pieces to build one group, then pull your own pieces out to split it. The smaller part falls away. Last colour standing wins.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Noto+Serif+JP:wght@600&display=swap">
+<style>
+/* basalt and lava: dark stone, cream and charcoal pieces, a red-hot piece when it comes out */
+:root{color-scheme:light;--bg:#E6E1D6;--panel:#F3EFE6;--ink:#1B1B1B;--mut:#5A564C;--line:#D1CABB;--board:#EAE5DB;--wp:#F4F0E6;--bp:#2A2927;--bpe:#1B1B1B;--edge:#1B1B1B;--lava:#D9442B;--gold:#D99A12;--glow:rgba(217,68,43,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-hl=light]){color-scheme:dark;--bg:#121110;--panel:#1C1A18;--ink:#EDE7DA;--mut:#A39D90;--line:#33302C;--board:#171513;--wp:#ECE6D8;--bp:#3A3835;--bpe:#6B665E;--edge:#8C8678;--lava:#FF6A45;--gold:#F2C230;--glow:rgba(255,106,69,.45)}}
+:root[data-hl=dark]{color-scheme:dark;--bg:#121110;--panel:#1C1A18;--ink:#EDE7DA;--mut:#A39D90;--line:#33302C;--board:#171513;--wp:#ECE6D8;--bp:#3A3835;--bpe:#6B665E;--edge:#8C8678;--lava:#FF6A45;--gold:#F2C230;--glow:rgba(255,106,69,.45)}
+:root[data-hl=light]{color-scheme:light;--bg:#E6E1D6;--panel:#F3EFE6;--ink:#1B1B1B;--mut:#5A564C;--line:#D1CABB;--board:#EAE5DB;--wp:#F4F0E6;--bp:#2A2927;--bpe:#1B1B1B;--edge:#1B1B1B;--lava:#D9442B;--gold:#D99A12;--glow:rgba(217,68,43,.35)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Space Grotesk',system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,svg [tabindex]:focus-visible{outline:3px solid var(--lava);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px clamp(16px,3vw,32px);border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:14px}
+.brand svg{width:76px;height:76px;flex:none}
+.brand h1{margin:0;font-size:32px;line-height:1.05;font-weight:700;letter-spacing:-.5px}
+.brand p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.kanji{font-family:'Noto Serif JP',serif;font-size:18px;font-weight:600;color:var(--mut);letter-spacing:3px;margin-left:6px;vertical-align:middle}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tb{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.tb:hover{border-color:var(--mut)}
+.tb svg{width:18px;height:18px}
+main{display:grid;grid-template-columns:260px minmax(0,1fr) 270px;gap:16px;padding:16px clamp(16px,3vw,32px) 32px;max-width:1440px;margin:0 auto}
+@media(max-width:1020px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#boardWrap{grid-column:1/-1;order:-1}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr);padding:10px 10px 32px;gap:12px}#boardWrap{min-height:0}#board{flex:none;height:min(58vh,480px);min-height:280px}
+  header{padding:8px 10px;gap:8px}.brand svg{width:48px;height:48px}.brand h1{font-size:24px}.brand p{font-size:13px}.kanji{font-size:14px}.tools{gap:6px}.tools .tb{min-height:36px;padding:0 12px;font-size:14px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card h2{margin:0;font-size:15px;font-weight:700}
+.lab{font-size:13px;color:var(--mut);margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:22px;padding:3px;background:var(--bg)}
+.seg button{flex:1;min-height:40px;border:0;border-radius:19px;background:none;cursor:pointer;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.row{display:flex;gap:8px}
+.btn{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.btn.main{background:var(--lava);border-color:var(--lava);color:#fff;font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+#boardWrap{position:relative;background:var(--board);border:1px solid var(--line);border-radius:14px;align-self:start;display:flex;flex-direction:column;overflow:hidden}
+#status{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:500;min-height:52px;flex-wrap:wrap}
+#status .dot{width:16px;height:16px;flex:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+#stext{flex:1}
+#score{font-size:14px;color:var(--mut);white-space:nowrap}
+#act{display:none;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+#act.on{display:flex}
+#act .btn{flex:none;padding:0 18px;min-height:40px}
+#status.think .dot{animation:dotp .6s ease-in-out infinite alternate}
+@keyframes dotp{from{opacity:1;transform:scale(1)}to{opacity:.35;transform:scale(.8)}}
+.ell::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:ell 1.2s steps(4) infinite}
+@keyframes ell{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+#board{flex:none;width:100%;height:min(68vh,620px);min-height:420px;touch-action:manipulation;user-select:none}
+.grid{fill:none;stroke:var(--line);stroke-width:1.2;opacity:.5;pointer-events:none}
+.pc{stroke-width:2.5;stroke-linejoin:round}
+.pc.w{fill:var(--wp);stroke:#1B1B1B}
+.pc.b{fill:var(--bp);stroke:var(--bpe)}
+.pc.mine{cursor:pointer;stroke:var(--gold);stroke-width:4.5}
+.pc.mine.bt{stroke:var(--lava)}
+.pc.pick{fill:var(--lava)!important;stroke:var(--lava)!important;filter:drop-shadow(0 0 8px var(--glow))}
+.pc.gone{opacity:.28;stroke:var(--lava);stroke-dasharray:5 4;stroke-width:3}
+.pc.tie{stroke:var(--gold);stroke-width:4.5;stroke-dasharray:7 4;cursor:pointer}
+.pc.lost{stroke:var(--lava);stroke-width:5;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{from{stroke-opacity:1}to{stroke-opacity:.35}}
+.tg{fill:var(--gold);fill-opacity:.16;stroke:var(--gold);stroke-width:2.5;stroke-dasharray:6 5;cursor:pointer}
+.tg.bt{fill:var(--lava);stroke:var(--lava)}
+.tg:hover{fill-opacity:.4}
+.tg.first{stroke-width:5;stroke-dasharray:none;animation:pulse 1s ease-in-out infinite alternate}
+.ghostc{fill:none;stroke:var(--lava);stroke-width:2;stroke-dasharray:4 5;opacity:.55;pointer-events:none}
+.last{fill:var(--gold);pointer-events:none}.last.bt{fill:var(--lava)}
+.count{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.count b{font-size:15px}.count span{color:var(--mut);font-size:14px}
+.big{font-size:34px;font-weight:700;line-height:1}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.pbox .chip{display:inline-block;width:14px;height:16px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);vertical-align:-2px;margin-right:6px}
+#log{margin:0;padding:0 0 0 2.6em;max-height:300px;overflow:auto;font-size:14px}
+#log li{margin:1px 0}
+dialog{max-width:560px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:24px}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h2{margin:0 0 8px;font-size:26px}
+dialog li{margin-bottom:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="-200 -219 400 400" aria-hidden="true" id="logo"></svg>
+    <div><h1>Kiretsu <span class="kanji" lang="ja">亀裂</span></h1><p>Build it up. Break it apart.</p></div>
+  </div>
+  <div class="tools">
+    <button class="tb" id="rulesBtn" type="button">Rules</button>
+    <button class="tb" id="soundBtn" type="button" aria-pressed="true"></button>
+    <button class="tb" id="themeBtn" type="button" aria-pressed="false"></button>
+  </div>
+</header>
+<main>
+  <section class="card" id="setup" aria-label="Game setup">
+    <div><div class="lab">Opponent</div>
+      <div class="seg" id="modeSeg"><button type="button" data-v="bot">Bot</button><button type="button" data-v="pvp">Friend</button></div></div>
+    <div id="botOpts">
+      <div class="lab">You play</div>
+      <div class="seg" id="sideSeg"><button type="button" data-v="0">White</button><button type="button" data-v="1">Black</button></div>
+      <div class="lab" style="margin-top:12px"><label for="level">Bot strength</label></div>
+      <select id="level"><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option><option value="4">Expert</option></select>
+    </div>
+    <div class="row"><button class="btn main" id="newBtn" type="button">New game</button><button class="btn" id="undoBtn" type="button">Takeback</button></div>
+  </section>
+
+  <section id="boardWrap" aria-label="Board">
+    <div id="status" role="status" aria-live="polite"><span class="dot" id="sdot"></span><span id="stext"></span><span id="score"></span></div>
+    <div id="act"><button class="btn main" id="doRemove" type="button">Remove it</button><button class="btn" id="cancelRemove" type="button">Cancel</button></div>
+    <svg id="board" role="img" aria-label="Kiretsu board"></svg>
+  </section>
+
+  <section class="card" aria-label="Pieces and moves">
+    <div class="pair">
+      <div class="pbox"><div class="count"><b><span class="chip" style="background:var(--wp);outline:1.5px solid #1B1B1B"></span><span id="n0name">White</span></b></div><div class="big" id="n0">0</div><span class="lab" id="h0"></span></div>
+      <div class="pbox"><div class="count"><b><span class="chip" style="background:var(--bp)"></span><span id="n1name">Black</span></b></div><div class="big" id="n1">0</div><span class="lab" id="h1"></span></div>
+    </div>
+    <div><h2>Moves</h2><ol id="log"></ol></div>
+  </section>
+</main>
+
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">How to play Kiretsu</h2>
+  <p style="margin:0 0 10px;color:var(--mut)">28 identical hexagons: 14 White, 14 Black.</p>
+  <ul style="padding-left:20px;margin:0 0 16px">
+    <li><b>Building.</b> White places one piece to start. Then take turns placing a piece anywhere touching the group, until all 28 are down.</li>
+    <li><b>Splitting.</b> White starts. On your turn, remove one of your own pieces. If the group breaks apart, every part except the biggest is removed, whatever its colours. If the biggest parts are the same size, you choose which one stays.</li>
+    <li><b>Winning.</b> When only one colour is left, that colour wins.</li>
+  </ul>
+  <button class="btn main" id="rulesClose" type="button" style="width:100%">Got it</button>
+</dialog>
+<dialog id="confirmNew" aria-labelledby="cnTitle">
+  <h2 id="cnTitle">Start a new game?</h2>
+  <p style="margin:0 0 16px;color:var(--mut)">The game in progress will be lost.</p>
+  <div class="row"><button class="btn main" id="cnGo" type="button">New game</button><button class="btn" id="cnKeep" type="button">Keep playing</button></div>
+</dialog>
+
+<script id="engineSrc" type="text/plain">
+// Kiretsu (亀裂) engine: rules and bot. Plain JS, no dependencies: runs in node, in the page and in a Web Worker.
+// Building: players take turns placing a piece anywhere touching the group (White's first piece at the centre).
+// Splitting (once all 28 are down; White first): remove one of your own pieces. If the group breaks, every part
+// except the biggest is removed; if the biggest parts tie, the remover chooses which stays.
+// Winning: when only one colour is left, that colour wins.
+const N = 64, C = N * N, DQ = [1, 1, 0, -1, -1, 0], DR = [0, -1, -1, 0, 1, 1], HAND = 14;
+const ix = (q, r) => (q & 63) | ((r & 63) << 6);
+const NB = new Int16Array(C * 6);
+for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) for (let d = 0; d < 6; d++) NB[ix(q, r) * 6 + d] = ix(q + DQ[d], r + DR[d]);
+const ORIGIN = ix(0, 0);
+const seen = new Int32Array(C); let gen = 0;
+const stamp = () => { if (++gen > 1e9) { seen.fill(0); gen = 1; } return gen; };
+
+// A move: placement { to } or removal { rm, keep } where keep is the lowest cell of the part that stays when
+// the biggest parts tie (-1 when there is no tie).
+class Board {
+  constructor() { this.cell = new Uint8Array(C); this.occ = []; this.hand = [HAND, HAND]; this.side = 0; this.ply = 0; }
+  clone() { const b = new Board(); b.cell.set(this.cell); b.occ = this.occ.slice(); b.hand = this.hand.slice(); b.side = this.side; b.ply = this.ply; return b; }
+  building() { return this.hand[0] + this.hand[1] > 0; }
+  count(c) { let n = 0; for (const p of this.occ) if (this.cell[p] === c + 1) n++; return n; }
+  placements() {
+    if (!this.occ.length) return [ORIGIN];
+    const g = stamp(), out = [];
+    for (const p of this.occ) for (let d = 0; d < 6; d++) { const c = NB[p * 6 + d]; if (!this.cell[c] && seen[c] !== g) { seen[c] = g; out.push(c); } }
+    return out;
+  }
+  // The parts the group falls into without cell p (each sorted, parts in order of their lowest cell).
+  partsWithout(p) {
+    const col = this.cell[p]; this.cell[p] = 0; const g = stamp(); seen[p] = g; const parts = [];
+    for (const s of this.occ) {
+      if (seen[s] === g) continue;
+      const part = [s], st = [s]; seen[s] = g;
+      while (st.length) { const a = st.pop(); for (let d = 0; d < 6; d++) { const b = NB[a * 6 + d]; if (this.cell[b] && seen[b] !== g) { seen[b] = g; part.push(b); st.push(b); } } }
+      part.sort((a, b) => a - b); parts.push(part);
+    }
+    this.cell[p] = col; parts.sort((a, b) => a[0] - b[0]); return parts;
+  }
+  // What a removal does: the parts, the biggest ones (ties), and the cells that go.
+  removal(p, keep = -1) {
+    const parts = this.partsWithout(p); let big = 0; for (const x of parts) big = Math.max(big, x.length);
+    const tied = parts.filter(x => x.length === big);
+    const stay = keep >= 0 ? (tied.find(x => x[0] === keep) || tied[0]) : tied[0];
+    const gone = [p]; for (const x of parts) if (x !== stay) gone.push(...x);
+    return { parts, tied, stay: stay || [], gone };
+  }
+  moves() {
+    if (this.building()) return this.placements().map(to => ({ to }));
+    const out = [];
+    for (const p of this.occ) if (this.cell[p] === this.side + 1) {
+      const { tied } = this.removal(p);
+      if (tied.length <= 1) out.push({ rm: p, keep: -1 }); else for (const x of tied) out.push({ rm: p, keep: x[0] });
+    }
+    return out;
+  }
+  make(m) {
+    const u = { m, side: this.side, occ: this.occ, gone: null };
+    if (m.to !== undefined) { this.cell[m.to] = this.side + 1; this.occ = this.occ.concat([m.to]); this.hand[this.side]--; }
+    else {
+      const r = this.removal(m.rm, m.keep); u.gone = r.gone.map(s => [s, this.cell[s]]);
+      for (const s of r.gone) this.cell[s] = 0; this.occ = r.stay.slice();
+    }
+    this.side ^= 1; this.ply++;
+    if (m.to !== undefined && !this.building()) this.side = 0; // White starts the splitting
+    return u;
+  }
+  unmake(u) {
+    this.side = u.side; this.ply--; this.occ = u.occ;
+    if (u.m.to !== undefined) { this.cell[u.m.to] = 0; this.hand[u.side]++; }
+    else for (const [s, c] of u.gone) this.cell[s] = c;
+  }
+  // -1 while the game goes on; otherwise the winning colour
+  winner() { if (this.building()) return -1; const w = this.count(0), b = this.count(1); return w && b ? -1 : w ? 0 : 1; }
+}
+
+// ---------------- bot ----------------
+const WIN = 100000;
+const P = { mat: 100, cut: 12, hand: 100 };
+let nodes = 0, deadline = Infinity; const ABORT = { abort: true };
+// Material from the side to move's view, plus a small bonus for own pieces whose removal would cut away
+// more enemy than own pieces (a ready-made split), and a penalty for the opponent's.
+function evaluate(b) {
+  const me = b.side + 1; let s = 0;
+  for (const p of b.occ) s += b.cell[p] === me ? P.mat : -P.mat;
+  s += (b.hand[b.side] - b.hand[b.side ^ 1]) * P.hand;
+  if (!b.building() || b.hand[0] + b.hand[1] <= 6) {
+    for (const p of b.occ) {
+      const r = b.removal(p); if (r.gone.length <= 1) continue;
+      let net = 0; const own = b.cell[p];
+      for (const g of r.gone) if (g !== p) net += b.cell[g] === own ? -1 : 1;
+      if (net > 0) s += (own === me ? 1 : -1) * P.cut * net;
+    }
+  }
+  return s;
+}
+function search(b, depth, alpha, beta) {
+  if ((++nodes & 1023) === 0 && Date.now() > deadline) throw ABORT;
+  const w = b.winner(); if (w >= 0) return w === b.side ? WIN - b.ply : -(WIN - b.ply);
+  if (depth <= 0) return evaluate(b);
+  const ms = order(b, b.moves());
+  let best = -2 * WIN;
+  for (const m of ms) {
+    const u = b.make(m); const v = -search(b, depth - 1, -beta, -alpha); b.unmake(u);
+    if (v > best) best = v; if (v > alpha) alpha = v; if (alpha >= beta) break;
+  }
+  return best;
+}
+// Removals that cut away pieces first, the biggest cuts first.
+function order(b, ms) {
+  if (b.building() || ms.length < 2) return ms;
+  return ms.map(m => [m, b.removal(m.rm, m.keep).gone.length]).sort((x, y) => y[1] - x[1]).map(x => x[0]);
+}
+// Best move within ms milliseconds (and at most maxDepth plies); noise adds randomness for the easy levels.
+function think(b0, { ms = 1000, maxDepth = 30, noise = 0 } = {}) {
+  const b = b0.clone(); const moves = b.moves();
+  if (moves.length === 1) return { move: moves[0], depth: 0, score: 0 };
+  deadline = Date.now() + ms; nodes = 0;
+  let scored = moves.map(m => ({ m, v: 0 })).sort(() => Math.random() - 0.5), best = scored[0].m, bestScore = 0, done = 0;
+  for (let d = 1; d <= maxDepth; d++) {
+    let alpha = -2 * WIN, n = 0;
+    try {
+      for (const s of scored) {
+        const u = b.make(s.m); const v = -search(b, d - 1, -2 * WIN, -(alpha - noise)); b.unmake(u);
+        s.v = v + (noise ? Math.random() * noise : 0); if (s.v > alpha) alpha = s.v; n++;
+      }
+    } catch (e) {
+      if (!e.abort) throw e;
+      if (n > 1) { let bi = 0; for (let i = 1; i < n; i++) if (scored[i].v > scored[bi].v) bi = i; best = scored[bi].m; bestScore = scored[bi].v; }
+      break;
+    }
+    scored.sort((x, y) => y.v - x.v); best = scored[0].m; bestScore = scored[0].v; done = d;
+    if (Math.abs(bestScore) > WIN / 2) break;
+    if (Date.now() - (deadline - ms) > ms * 0.45) break;
+  }
+  return { move: best, depth: done, score: bestScore, nodes };
+}
+
+if (typeof module !== 'undefined') module.exports = { Board, think, evaluate, P, ORIGIN, NB, ix };
+
+</script>
+<script>
+{
+// ---------- engine (rules + bot), shared with the bot's worker ----------
+const ENGINE_SRC = document.getElementById('engineSrc').textContent;
+const { Board, think, ORIGIN } = new Function(ENGINE_SRC + '\nreturn { Board, think, ORIGIN };')();
+const LEVELS = { 1: { ms: 300, maxDepth: 1, noise: 150 }, 2: { ms: 600, maxDepth: 2, noise: 40 }, 3: { ms: 1500, noise: 5 }, 4: { ms: 6000, noise: 0 } };
+let worker = null, jobId = 0;
+try {
+  const url = URL.createObjectURL(new Blob([ENGINE_SRC + `
+onmessage = e => {
+  const { id, hist, opts } = e.data, b = new Board();
+  for (const m of hist) b.make(m);
+  postMessage({ id, move: think(b, opts).move });
+};`], { type: 'text/javascript' }));
+  worker = new Worker(url);
+} catch (e) { worker = null; }
+function askBot(hist, level, done) {
+  const id = ++jobId, opts = LEVELS[level], t0 = Date.now();
+  const finish = m => setTimeout(() => { if (id === jobId) done(m); }, Math.max(0, 500 - (Date.now() - t0)));
+  if (worker) {
+    worker.onmessage = e => { if (e.data.id === id) finish(e.data.move); };
+    worker.onerror = () => { worker = null; askBot(hist, level, done); };
+    worker.postMessage({ id, hist, opts });
+  } else setTimeout(() => { const b = new Board(); for (const m of hist) b.make(m); finish(think(b, opts).move); }, 30);
+}
+
+// ---------- sound ----------
+let ac = null, soundOn = true;
+function tone(freqs, { dur = 0.12, type = 'triangle', gap = 0.09, vol = 0.18, slide = 0 } = {}) {
+  if (!soundOn) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    freqs.forEach((f, i) => {
+      const t = ac.currentTime + i * gap, o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+    });
+  } catch (e) { }
+}
+const SND = {
+  select: () => tone([1180], { dur: 0.05, vol: 0.08, type: 'sine' }),
+  place: () => tone([440, 660], { dur: 0.09, gap: 0.05 }),
+  remove: () => tone([300], { dur: 0.16, type: 'sine', slide: 0.6, vol: 0.18 }),
+  crack: () => tone([1400, 700, 260], { dur: 0.07, gap: 0.035, type: 'sawtooth', vol: 0.09 }),
+  error: () => tone([150], { dur: 0.14, type: 'square', vol: 0.06 }),
+  win: () => tone([523, 659, 784, 1047], { dur: 0.22, gap: 0.11 }),
+  lose: () => tone([523, 415, 330, 262], { dur: 0.26, gap: 0.14, type: 'sine' })
+};
+
+// ---------- game state ----------
+const $ = id => document.getElementById(id);
+const NAMES = ['White', 'Black'];
+let st = { hist: [], mode: 'bot', human: 0, level: 2 };
+let board, over = null, sel = null, botTimer = null, thinking = false, notes = [], lastGone = [];
+function store(k, v) { try { localStorage.setItem('kiretsu-' + k, v); } catch (e) { } }
+function load(k) { try { return localStorage.getItem('kiretsu-' + k); } catch (e) { return null; } }
+const validMove = m => m && typeof m === 'object' && (Number.isInteger(m.to) || (Number.isInteger(m.rm) && Number.isInteger(m.keep)));
+
+function describe(m, side) {
+  const who = side ? 'B' : 'W';
+  if (m.to !== undefined) return who + ' places';
+  const r = board.removal(m.rm, m.keep), cut = r.gone.length - 1;
+  if (!cut) return who + ' removes a piece';
+  let w = 0, b = 0; for (const s of r.gone) if (s !== m.rm) board.cell[s] === 1 ? w++ : b++;
+  return `${who} removes a piece, splitting off ${cut} (${[w ? w + ' W' : '', b ? b + ' B' : ''].filter(Boolean).join(', ')})`;
+}
+function apply(m) {
+  notes.push(describe(m, board.side));
+  lastGone = m.rm !== undefined ? board.removal(m.rm, m.keep).gone : [];
+  board.make(m);
+}
+function rebuild() {
+  board = new Board(); over = null; notes = []; lastGone = [];
+  for (const m of st.hist) apply(m);
+  checkEnd(true);
+}
+function checkEnd(quiet) {
+  const w = board.winner();
+  if (w >= 0) { over = { winner: w }; if (!quiet) (st.mode === 'bot' && w !== st.human ? SND.lose : SND.win)(); }
+}
+function humanTurn() { return !over && (st.mode === 'pvp' || board.side === st.human); }
+function play(m) {
+  const cut = m.rm !== undefined && board.removal(m.rm, m.keep).gone.length > 1;
+  apply(m); st.hist.push(m); sel = null;
+  if (m.to !== undefined) SND.place(); else { SND.remove(); if (cut) setTimeout(SND.crack, 120); }
+  checkEnd(false); render(); save(); schedule();
+}
+function schedule() {
+  clearTimeout(botTimer);
+  if (over) return;
+  if (st.mode === 'bot' && board.side !== st.human) {
+    thinking = true; render();
+    askBot(st.hist.slice(), st.level, m => { thinking = false; play(m); });
+  }
+}
+function newGame() { clearTimeout(botTimer); jobId++; thinking = false; if (st.nextHuman === 0 || st.nextHuman === 1) st.human = st.nextHuman; if (st.nextMode === 'bot' || st.nextMode === 'pvp') st.mode = st.nextMode; st.hist = []; sel = null; rebuild(); render(); save(); schedule(); }
+function undo() {
+  if (thinking || !st.hist.length) return;
+  clearTimeout(botTimer); jobId++;
+  const sideAt = i => { const b = new Board(); for (let k = 0; k < i; k++) b.make(st.hist[k]); return b.side; };
+  st.hist.pop();
+  if (st.mode === 'bot') while (st.hist.length && sideAt(st.hist.length) !== st.human) st.hist.pop();
+  sel = null; rebuild(); render(); save(); schedule();
+}
+function save() { window.claude?.hot?.snapshot?.(() => st); }
+
+// ---------- drawing ----------
+const S = 30, SQ3 = Math.sqrt(3);
+const sq = v => ((v + 32) & 63) - 32;
+function pos(c) { const q = sq(c & 63), r = sq(c >> 6); return [S * SQ3 * (q + r / 2), S * 1.5 * r]; }
+function hexPts(x, y, s) { let p = ''; for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 90); p += (x + s * Math.cos(a)).toFixed(1) + ',' + (y + s * Math.sin(a)).toFixed(1) + ' '; } return p; }
+function render() {
+  const svg = $('board'), mine = humanTurn(), side = board.side, bt = side ? ' bt' : '';
+  const building = board.building();
+  const targets = mine && building ? board.placements() : [];
+  const preview = sel ? board.removal(sel.p, sel.keep) : null;
+  const goneSet = new Set(preview ? preview.gone : []);
+  const tieMap = new Map(); if (preview && preview.tied.length > 1) preview.tied.forEach(part => part.forEach(c => tieMap.set(c, part[0])));
+  const pts = board.occ.concat(targets, lastGone).map(pos); if (!pts.length) pts.push([0, 0]);
+  let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  const minW = S * SQ3 * 7, minH = S * 1.5 * 6;
+  if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
+  if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
+  const pad = S * 2.2, vx = x0 - pad, vy = y0 - pad, vw = x1 - x0 + 2 * pad, vh = y1 - y0 + 2 * pad;
+  svg.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
+  const ex = Math.max(vw, vh * 2); let h = '';
+  const r0 = Math.floor((vy - ex) / (1.5 * S)), r1 = Math.ceil((vy + vh + ex) / (1.5 * S));
+  for (let r = r0; r <= r1; r++) { const q0 = Math.floor((vx - ex) / (S * SQ3) - r / 2), q1 = Math.ceil((vx + vw + ex) / (S * SQ3) - r / 2); for (let q = q0; q <= q1; q++) h += `<polygon class="grid" points="${hexPts(S * SQ3 * (q + r / 2), S * 1.5 * r, S)}"/>`; }
+  for (const c of lastGone) if (!board.cell[c]) { const [x, y] = pos(c); h += `<polygon class="ghostc" points="${hexPts(x, y, S * 0.9)}"/>`; }
+  const removable = mine && !building;
+  for (const c of board.occ) {
+    const col = board.cell[c] - 1, [x, y] = pos(c), own = removable && col === side;
+    const cls = ['pc', col ? 'b' : 'w', own && !sel ? 'mine' + bt : '', sel && c === sel.p ? 'pick' : '', goneSet.has(c) && c !== sel?.p ? 'gone' : '', tieMap.has(c) ? 'tie' : '', over && col !== over.winner ? '' : ''].join(' ');
+    const tap = own || tieMap.has(c);
+    h += `<polygon class="${cls}" data-c="${c}" points="${hexPts(x, y, S * 0.93)}"${tap ? ` tabindex="0" role="button" aria-label="${NAMES[col]} piece"` : ''}/>`;
+  }
+  const last = st.hist[st.hist.length - 1];
+  if (last && last.to !== undefined && board.cell[last.to]) { const [x, y] = pos(last.to); h += `<circle class="last${board.cell[last.to] === 2 ? ' bt' : ''}" cx="${x}" cy="${y}" r="5"/>`; }
+  for (const t of targets) { const [x, y] = pos(t); h += `<polygon class="tg${bt}${board.ply === 0 ? ' first' : ''}" data-t="${t}" points="${hexPts(x, y, S * 0.86)}" tabindex="0" role="button" aria-label="Place here"/>`; }
+  svg.innerHTML = h;
+  // status
+  let txt, dot = side;
+  const you = st.mode === 'bot' ? (side === st.human ? ' (you)' : ' (bot)') : '';
+  if (over) { txt = `${NAMES[over.winner]} wins: no ${NAMES[over.winner ^ 1]} pieces left`; dot = over.winner; }
+  else if (thinking) txt = null;
+  else if (preview) {
+    const cut = preview.gone.length - 1;
+    if (preview.tied.length > 1) txt = 'The group splits into equal parts: tap a piece in the part you want to keep, then Remove it.';
+    else if (!cut) txt = 'Removing this piece splits nothing.';
+    else { let w = 0, b = 0; for (const s of preview.gone) if (s !== sel.p) board.cell[s] === 1 ? w++ : b++; txt = `Removing this piece splits off ${cut}: ${w} White, ${b} Black.`; }
+  }
+  else if (building) txt = `${NAMES[side]}’s turn${you}` + (mine ? ': place a piece' : '');
+  else txt = `${NAMES[side]}’s turn${you}` + (mine ? ': remove one of your pieces' : '');
+  $('status').classList.toggle('think', thinking && !over);
+  if (thinking && !over) $('stext').innerHTML = `${NAMES[side]} (bot) is thinking<span class="ell"></span>`; else $('stext').textContent = txt;
+  $('sdot').style.background = dot ? 'var(--bp)' : 'var(--wp)';
+  $('sdot').style.boxShadow = `0 0 0 2px ${dot ? 'var(--bpe)' : '#1B1B1B'}`;
+  const nW = board.count(0), nB = board.count(1);
+  $('score').textContent = `W ${nW} · B ${nB}` + (building ? ` · ${28 - board.hand[0] - board.hand[1]}/28 placed` : '');
+  $('act').classList.toggle('on', !!sel);
+  for (const c of [0, 1]) {
+    $('n' + c).textContent = c ? nB : nW;
+    $('h' + c).textContent = board.hand[c] ? `on the board · ${board.hand[c]} still to place` : 'on the board';
+    $('n' + c + 'name').textContent = NAMES[c] + (st.mode === 'bot' ? (c === st.human ? ' (you)' : ' (bot)') : '');
+  }
+  $('log').innerHTML = notes.map(n => `<li>${n}</li>`).join(''); $('log').scrollTop = 1e6;
+  $('undoBtn').disabled = thinking || !st.hist.length;
+  const nm = st.nextMode === 'bot' || st.nextMode === 'pvp' ? st.nextMode : st.mode;
+  for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', b.dataset.v === nm);
+  const nh = st.nextHuman === 0 || st.nextHuman === 1 ? st.nextHuman : st.human;
+  for (const b of $('sideSeg').children) b.setAttribute('aria-pressed', +b.dataset.v === nh);
+  $('botOpts').style.display = nm === 'bot' ? '' : 'none';
+  $('level').value = st.level;
+}
+
+// ---------- input ----------
+// Building: tap a highlighted space. Splitting: tap one of your pieces to see what it would split off,
+// (on a tie, tap a piece in the part to keep), then Remove it, or tap the piece again.
+function tapPiece(c) {
+  if (!humanTurn() || board.building()) return;
+  if (sel) {
+    if (c === sel.p) { confirm(); return; }
+    const pv = board.removal(sel.p, sel.keep);
+    if (pv.tied.length > 1) { const part = pv.tied.find(p => p.includes(c)); if (part) { sel.keep = part[0]; SND.select(); render(); return; } }
+  }
+  if (board.cell[c] !== board.side + 1) { SND.error(); return; }
+  const r = board.removal(c);
+  sel = { p: c, keep: r.tied.length > 1 ? r.tied[0][0] : -1 }; SND.select(); render();
+}
+function confirm() { if (!sel || !humanTurn()) return; const m = { rm: sel.p, keep: sel.keep }; sel = null; play(m); }
+$('board').addEventListener('click', e => {
+  const t = e.target.closest('[data-t]'), p = e.target.closest('[data-c]');
+  if (t && humanTurn()) { play({ to: +t.dataset.t }); return; }
+  if (p) { tapPiece(+p.dataset.c); return; }
+  if (sel) { sel = null; render(); }
+});
+$('board').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const t = e.target.closest('[data-t]'), p = e.target.closest('[data-c]');
+  if (t || p) { e.preventDefault(); t ? humanTurn() && play({ to: +t.dataset.t }) : tapPiece(+p.dataset.c); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel && !$('rules').open) { sel = null; render(); } });
+$('doRemove').addEventListener('click', confirm);
+$('cancelRemove').addEventListener('click', () => { sel = null; render(); });
+let pendingNew = null;
+function askNew(apply) {
+  if (!st.hist.length || over) { apply(); newGame(); return; }
+  pendingNew = apply; $('confirmNew').showModal();
+}
+$('cnGo').addEventListener('click', () => { $('confirmNew').close(); const f = pendingNew; pendingNew = null; if (f) { f(); newGame(); } });
+$('cnKeep').addEventListener('click', () => { pendingNew = null; $('confirmNew').close(); });
+$('confirmNew').addEventListener('close', () => { pendingNew = null; });
+// Opponent and colour take effect from the next new game; only New game starts one.
+$('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.nextMode = b.dataset.v; save(); render(); } });
+$('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.nextHuman = +b.dataset.v; save(); render(); } });
+$('level').addEventListener('change', e => { st.level = +e.target.value; store('level', st.level); save(); render(); });
+$('newBtn').addEventListener('click', () => askNew(() => {}));
+$('undoBtn').addEventListener('click', undo);
+$('rulesBtn').addEventListener('click', () => $('rules').showModal());
+$('rulesClose').addEventListener('click', () => $('rules').close());
+
+// theme and sound
+const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const ICON_SND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
+const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>';
+function isDark() { const t = document.documentElement.dataset.hl; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+function drawTools() {
+  const d = isDark();
+  $('themeBtn').innerHTML = (d ? ICON_SUN : ICON_MOON) + (d ? 'Light mode' : 'Dark mode');
+  $('themeBtn').setAttribute('aria-pressed', d);
+  $('soundBtn').innerHTML = (soundOn ? ICON_SND : ICON_MUTE) + (soundOn ? 'Sound on' : 'Sound off');
+  $('soundBtn').setAttribute('aria-pressed', soundOn);
+}
+$('themeBtn').addEventListener('click', () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.hl = t; store('theme', t); drawTools(); });
+$('soundBtn').addEventListener('click', () => { soundOn = !soundOn; store('sound', soundOn ? '1' : '0'); drawTools(); if (soundOn) SND.select(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', drawTools);
+
+// logo: two groups of basalt held together by one red-hot piece, lifted out
+(function () {
+  const R = 38, Sg = 72, hx = (x, y) => { let p = ''; for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 90); p += (x + R * Math.cos(a)).toFixed(1) + ',' + (y + R * Math.sin(a)).toFixed(1) + ' '; } return p; };
+  const P = (q, r) => [Sg * (q + r / 2), Sg * Math.sqrt(3) / 2 * r];
+  const right = [[1, 0], [2, 0], [2, -1], [1, 1]], cells = right.concat(right.map(([q, r]) => [-q - r, r]));
+  let h = cells.map(([q, r]) => { const [x, y] = P(q, r); return `<polygon points="${hx(x, y)}" fill="var(--bp)" stroke="var(--bpe)" stroke-width="3"/>`; }).join('');
+  h += `<polygon points="${hx(0, 0)}" fill="none" stroke="var(--mut)" stroke-width="4" stroke-dasharray="9 7"/>`;
+  h += `<polygon points="${hx(0, -100)}" fill="var(--lava)"/>`;
+  $('logo').innerHTML = h;
+})();
+
+// ---------- start ----------
+function start(data) {
+  const t = load('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.hl = t;
+  soundOn = load('sound') !== '0';
+  const lv = +load('level'); if (lv >= 1 && lv <= 4) st.level = lv;
+  if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(validMove), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined };
+  drawTools();
+  try { rebuild(); } catch (e) { st.hist = []; rebuild(); }
+  render(); save(); schedule();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
