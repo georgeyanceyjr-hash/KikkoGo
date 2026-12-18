@@ -542,8 +542,17 @@ onmessage = e => {
 };`], { type: 'text/javascript' }));
   worker = new Worker(url);
 } catch (e) { worker = null; }
+// Against a person the bot shouldn't wander forever: once every piece is on the board and 20 moves each have
+// gone by without a new piece or a win, it steers toward the usual repetition draw, more firmly the longer
+// nothing happens, unless it sees a real way to win. (Not a rule: the person can always play on.)
+function settle(hist, opts) {
+  if (board.hand[0] > 0 || board.hand[1] > 0) return opts;
+  let last = -1; for (let i = 0; i < hist.length; i++) if (hist[i] !== PASS && mFrom(hist[i]) < 0) last = i;
+  const quiet = hist.length - 1 - last;
+  return quiet < 40 ? opts : Object.assign({}, opts, { noise: 0, drawScore: -Math.min(400, 5 * (quiet - 40)) });
+}
 function askBot(hist, level, done) {
-  const id = ++jobId, opts = LEVELS[level], t0 = Date.now();
+  const id = ++jobId, opts = settle(hist, LEVELS[level]), t0 = Date.now();
   const finish = m => setTimeout(() => { if (id === jobId) done(m); }, Math.max(0, 450 - (Date.now() - t0)));
   if (worker) {
     worker.onmessage = e => { if (e.data.id === id) finish(e.data.move); };
