@@ -1,6 +1,6 @@
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg?v=2">
-  <img src="assets/logo.svg?v=2" width="160" alt="KikkōGo tortoise logo">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg?v=3">
+  <img src="assets/logo.svg?v=3" width="160" alt="KikkōGo tortoise logo">
 </picture></p>
 
 <h1 align="center">KikkōGo 亀甲碁</h1>
