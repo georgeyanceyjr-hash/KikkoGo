@@ -1,0 +1,101 @@
+// KikkōGo (亀甲碁): six sides to win. 28 identical hexagons; every piece moves like a Hive ant.
+
+(define "OnBoard" (sites Occupied by:#1 container:"Board"))
+
+(define "Surrounded"
+    (< 0 (count Sites in:(forEach ("OnBoard" #1) if:(= 6 (count Sites in:(sites Around (site) NotEmpty))))))
+)
+
+// A slide from (from) to (to) fits through the gap when exactly one of the two cells both touch is occupied.
+(define "Gate"
+    (= 1 (count Sites in:(intersection (sites Around (from) NotEmpty) (sites Around (to) NotEmpty))))
+)
+
+// Every empty cell a lifted piece can slide to round the outside of the tortoise.
+(define "AntSites"
+    (difference
+        (sites Distance (step (to if:(and (is Empty (to)) "Gate"))) from:(var "Origin") (range 1 Infinity))
+        (sites {(var "Origin")})
+    )
+)
+
+(define "PlaceSites"
+    (if (= 0 (count Sites in:("OnBoard" All)))
+        (sites {(centrePoint)})
+        (if (= 0 (count Sites in:("OnBoard" Mover)))
+            (sites Around ("OnBoard" Next) Empty)
+            (difference (sites Around ("OnBoard" Mover) Empty) (sites Around ("OnBoard" Next)))
+        )
+    )
+)
+
+(define "Place"
+    (move (from (handSite Mover)) (to "PlaceSites"))
+)
+
+// Moving is done in two steps: lift a piece (only if the rest stays one tortoise and it has somewhere to go),
+// then put it down on a cell it can slide to.
+(define "Lift"
+    (if (< 0 (count Sites in:("OnBoard" Mover)))
+        (do
+            (move Remove ("OnBoard" Mover)
+                (then (and {(set Var "Origin" (last To)) (set Pending) (moveAgain)}))
+            )
+            ifAfterwards:(and (= 1 (count Groups)) (< 0 (count Sites in:"AntSites")))
+        )
+    )
+)
+
+(define "Normal" (or "Place" "Lift"))
+
+//------------------------------------------------------------------------------
+
+(game "KikkoGo"
+    (players 2)
+    (equipment {
+        (boardless Hexagonal)
+        (hand Each)
+        (tile "Hex" Each numSides:6)
+    })
+    (rules
+        (start {
+            (place "Hex1" (handSite P1) count:14)
+            (place "Hex2" (handSite P2) count:14)
+        })
+        (play
+            (if (is Pending)
+                (move Add (piece (id "Hex" Mover)) (to "AntSites"))
+                (if (can Move "Normal") "Normal" (move Pass))
+            )
+        )
+        (end {
+            (if (and ("Surrounded" P1) ("Surrounded" P2)) (result Mover Draw))
+            (if ("Surrounded" P1) (result P2 Win))
+            (if ("Surrounded" P2) (result P1 Win))
+            // Ludii can only tell that a position has been seen before, so a repeated position is a draw
+            // (the printed rules say the third time).
+            (if (and (not (is Pending)) (is Repeat Situational)) (result Mover Draw))
+        })
+    )
+)
+
+//------------------------------------------------------------------------------
+
+(metadata
+    (info
+        {
+        (description "KikkōGo (亀甲碁) is a two-player game of surrounding: Hive's rules, Go's stones. 28 identical hexagons, 14 each, and every piece moves like a Hive ant.")
+        (rules "White places one piece to start. Black places one piece next to it. After that, place a new piece touching only your own colour, or move one of your pieces on the board. A piece slides any number of spaces around the outside of the group, as long as it can physically fit through each gap. One tortoise rule: all pieces must stay in one connected group at all times, even mid-move; a piece whose removal would split the tortoise can't move. Passing: with a legal placement or move, you cannot pass; with no legal placement or move, you pass. When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it's a draw. The same position for the third time is also a draw.")
+        (source "<a href=\"https://georgeyanceyjr-hash.github.io/KikkoGo/\" target=\"_blank\" class=\"style1\" style=\"color: #0000EE\" />KikkōGo</a>")
+        (version "1.3.14")
+        (classification "experimental")
+        (author "George Yancey")
+        (credit "George Yancey")
+        (date "2026")
+        }
+    )
+    (graphics {
+        (player Colour P1 (colour White))
+        (player Colour P2 (colour Black))
+    })
+)
