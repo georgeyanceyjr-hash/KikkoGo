@@ -610,6 +610,8 @@ function pos(c, ref) {
   return [S * SQ3 * (q + r / 2), S * 1.5 * r];
 }
 function render() {
+  // on your turn with nothing picked up, show where a new piece can go: tap one of them to place there
+  if (!sel && !drag && humanTurn() && board.hand[board.side] > 0) { const pl = board.placements(); if (pl.length) { sel = { type: 'place', auto: true }; targets = pl; } }
   const svg = $('board'), ref = board.pcs[0][0] ?? ORIGIN;
   const all = [...board.pcs[0], ...board.pcs[1]];
   const pts = all.concat(targets).map(c => pos(c, ref));
@@ -658,7 +660,7 @@ function render() {
   for (let c = 0; c < 2; c++) {
     const canPlace = mineTurn && board.side === c && board.placements().length > 0;
     $('res' + c).innerHTML = `<div class="rhead"><b>${NAMES[c]}${st.mode === 'bot' ? (c === st.human ? ' (you)' : ' (bot)') : ''}</b><span>${board.hand[c]} in reserve</span></div>
-      <div class="stack ${c ? 'b' : 'w'}">${Array.from({ length: board.hand[c] }, (_, i) => `<button class="rp" type="button" data-place="${c}" aria-label="Place a ${NAMES[c]} piece" aria-pressed="${sel?.type === 'place' && board.side === c && i === board.hand[c] - 1}" ${canPlace ? '' : 'disabled'}></button>`).join('')}</div>`;
+      <div class="stack ${c ? 'b' : 'w'}">${Array.from({ length: board.hand[c] }, (_, i) => `<button class="rp" type="button" data-place="${c}" aria-label="Place a ${NAMES[c]} piece" aria-pressed="${sel?.type === 'place' && !sel.auto && board.side === c && i === board.hand[c] - 1}" ${canPlace ? '' : 'disabled'}></button>`).join('')}</div>`;
   }
   // log
   let lg = '';
@@ -680,7 +682,7 @@ function render() {
 // ---------- input ----------
 function choosePlace() {
   if (!humanTurn()) return;
-  if (sel?.type === 'place') { sel = null; targets = []; } else { sel = { type: 'place' }; targets = board.placements(); SND.select(); }
+  if (sel?.type === 'place' && !sel.auto) { sel = null; targets = []; } else { sel = { type: 'place' }; targets = board.placements(); SND.select(); }
   render();
 }
 function clickPiece(p) {
@@ -698,11 +700,11 @@ function clickTarget(t) {
 }
 let flashT;
 function flash(msg) { $('stext').textContent = msg; clearTimeout(flashT); flashT = setTimeout(render, 1800); }
-// Pointer input: drag a piece onto a highlighted space, or tap a piece and then a space.
+// Pointer input: tap a yellow space to place a new piece there; or drag a piece onto a highlighted space, or tap a piece and then a space.
 let drag = null;
 const ghost = $('ghost');
 function startDrag(e, kind, c) {
-  const wasSel = kind === 'place' ? sel?.type === 'place' : sel?.type === 'piece' && sel.c === c;
+  const wasSel = kind === 'place' ? sel?.type === 'place' && !sel.auto : sel?.type === 'piece' && sel.c === c;
   if (!wasSel) { if (kind === 'place') choosePlace(); else clickPiece(c); }
   const ok = kind === 'place' ? sel?.type === 'place' : sel?.type === 'piece' && sel.c === c;
   if (!ok) return;
