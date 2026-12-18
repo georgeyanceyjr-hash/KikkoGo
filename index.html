@@ -54,7 +54,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 <style>
 main{display:grid;grid-template-columns:260px minmax(0,1fr) 270px;gap:16px;padding:16px clamp(16px,3vw,32px) 32px;max-width:1440px;margin:0 auto}
 @media(max-width:1020px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#boardWrap{grid-column:1/-1;order:-1}}
-@media(max-width:620px){main{grid-template-columns:minmax(0,1fr)}#setup{order:2}#boardWrap{min-height:min(62vh,560px)}#board{min-height:320px}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr);padding:10px 10px 32px;gap:12px}#setup{order:2}#boardWrap{min-height:0}#board{flex:none;height:min(52vh,460px);min-height:260px}#boardWrap .res{padding:8px 12px;gap:4px;background:var(--panel)}#boardWrap #res0{border-bottom:1px solid var(--line)}#boardWrap #res1{border-top:1px solid var(--line)}#boardWrap .stack{gap:3px;min-height:25px}#boardWrap .rp{width:21px;height:24px;padding:1.5px}#boardWrap .rhead b,#boardWrap .rhead span{font-size:13px}#thinking{bottom:auto;top:60px}header{padding:8px 10px;gap:8px}.brand svg{width:48px;height:48px}.brand h1{font-size:24px}.brand p{font-size:13px}.kanji{font-size:14px}.tools{gap:6px}.tools .tb{min-height:36px;padding:0 12px;font-size:14px}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .card h2{margin:0;font-size:15px;font-weight:700}
 .lab{font-size:13px;color:var(--mut);margin-bottom:6px}
@@ -715,6 +715,13 @@ $('board').addEventListener('pointerdown', e => {
   const p = e.target.closest('[data-c]');
   if (p && humanTurn() && board.cell[+p.dataset.c] === board.side + 1) startDrag(e, 'piece', +p.dataset.c);
 });
+// phones: White's reserve above the board and Black's below it, so everything you play with is on one screen
+const resHome = $('res0').parentNode, resAnchor = $('res1').nextElementSibling, phone = matchMedia('(max-width:620px)');
+function placeRes() {
+  if (phone.matches) { $('status').after($('res0')); $('boardWrap').append($('res1')); }
+  else { resHome.insertBefore($('res0'), resAnchor); resHome.insertBefore($('res1'), resAnchor); }
+}
+phone.addEventListener('change', placeRes); placeRes();
 for (const c of [0, 1]) $('res' + c).addEventListener('pointerdown', e => {
   if (e.button > 0) return;
   const b = e.target.closest('[data-place]');
