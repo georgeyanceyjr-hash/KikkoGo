@@ -6,7 +6,7 @@
 <h1 align="center">KikkōGo 亀甲碁</h1>
 <p align="center"><b>Six sides to win.</b><br>Hive's rules, Go's stones.</p>
 
-<p align="center"><a href="https://kikkogo.com"><b>▶ Play in your browser</b></a></p>
+<p align="center"><a href="https://georgeyanceyjr-hash.github.io/KikkoGo/"><b>▶ Play in your browser</b></a></p>
 
 KikkōGo is a two-player abstract strategy game on a hexagonal grid. Like Go, you win by surrounding. Unlike Go, nothing stays put: every piece can slide around the outside of the group, the way an ant moves in Hive. There's no board, only the pieces, and they must always stay in one connected group.
 
@@ -28,7 +28,7 @@ KikkōGo is a two-player abstract strategy game on a hexagonal grid. Like Go, yo
 
 ## Playing
 
-Open [kikkogo.com](https://kikkogo.com) (or `index.html` from this repo) in any modern browser. You can play the bot at four strengths or a friend on the same screen, with sound and dark mode. Nothing to install, and the bot runs entirely in your browser.
+Open [the game page](https://georgeyanceyjr-hash.github.io/KikkoGo/) (or `index.html` from this repo) in any modern browser. You can play the bot at four strengths or a friend on the same screen, with sound and dark mode. Nothing to install, and the bot runs entirely in your browser.
 
 ## The bot
 
