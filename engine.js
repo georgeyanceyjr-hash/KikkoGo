@@ -1,0 +1,298 @@
+// KikkōGo engine: rules, evaluation and search. Plain JS, no dependencies, so the same source runs in node
+// (tests), in the page and in a Web Worker.
+const N = 64, C = N * N, DQ = [1, 1, 0, -1, -1, 0], DR = [0, -1, -1, 0, 1, 1], HAND = 14;
+const ix = (q, r) => (q & 63) | ((r & 63) << 6);
+const NB = new Int16Array(C * 6);
+for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) for (let d = 0; d < 6; d++) NB[ix(q, r) * 6 + d] = ix(q + DQ[d], r + DR[d]);
+const ORIGIN = ix(0, 0);
+const seen = new Int32Array(C); let gen = 0; // visit stamps; reset well before they outgrow the Int32 array (a long session hit that)
+const PASS = -1;
+const mPlace = to => to, mMove = (a, b) => (a + 1) * C + b;
+const mFrom = m => Math.floor(m / C) - 1, mTo = m => m % C;
+
+// Zobrist keys (two 32-bit halves)
+let rs = 0x9e3779b9;
+const rnd = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return rs >>> 0; };
+const Z1 = new Uint32Array(C * 2), Z2 = new Uint32Array(C * 2);
+for (let i = 0; i < C * 2; i++) { Z1[i] = rnd(); Z2[i] = rnd(); }
+const ZS1 = rnd(), ZS2 = rnd();
+
+class Board {
+  constructor() { this.cell = new Uint8Array(C); this.pcs = [[], []]; this.hand = [HAND, HAND]; this.side = 0; this.ply = 0; this.h1 = 0; this.h2 = 0; }
+  total() { return this.pcs[0].length + this.pcs[1].length; }
+  occN(c) { let n = 0; for (let d = 0; d < 6; d++) if (this.cell[NB[c * 6 + d]]) n++; return n; }
+  canLift(p) {
+    const tot = this.total(); if (tot <= 1) return false;
+    let start = -1; for (let d = 0; d < 6; d++) { const n = NB[p * 6 + d]; if (this.cell[n]) { start = n; break; } }
+    if (start < 0) return false;
+    if (++gen > 1e9) { seen.fill(0); gen = 1; } seen[p] = gen; seen[start] = gen; const st = [start]; let cnt = 1;
+    while (st.length) { const a = st.pop(); for (let d = 0; d < 6; d++) { const b = NB[a * 6 + d]; if (seen[b] !== gen && this.cell[b]) { seen[b] = gen; cnt++; st.push(b); } } }
+    return cnt === tot - 1;
+  }
+  // Pieces that can be lifted without splitting the hive (not articulation points), for one colour.
+  liftable(side) {
+    const tot = this.total(), out = [];
+    if (tot <= 1) return out;
+    if (++gen > 1e9) { seen.fill(0); gen = 1; } const g0 = gen; let t = 0;
+    const root = this.pcs[0][0] ?? this.pcs[1][0];
+    const cut = this._cut || (this._cut = new Int32Array(C)), disc = this._disc || (this._disc = new Int32Array(C)), low = this._low || (this._low = new Int32Array(C));
+    const cell = this.cell;
+    const dfs = (u, parent) => {
+      seen[u] = g0; disc[u] = low[u] = ++t; let kids = 0;
+      for (let d = 0; d < 6; d++) {
+        const v = NB[u * 6 + d]; if (!cell[v]) continue;
+        if (seen[v] !== g0) {
+          kids++; dfs(v, u);
+          if (low[v] < low[u]) low[u] = low[v];
+          if (parent !== -1 && low[v] >= disc[u]) cut[u] = g0;
+        } else if (v !== parent && disc[v] < low[u]) low[u] = disc[v];
+      }
+      if (parent === -1 && kids > 1) cut[u] = g0;
+    };
+    dfs(root, -1);
+    for (const p of this.pcs[side]) if (cut[p] !== g0) out.push(p);
+    return out;
+  }
+  dests(p) {
+    const col = this.cell[p]; this.cell[p] = 0; if (++gen > 1e9) { seen.fill(0); gen = 1; } seen[p] = gen; const st = [p], out = [];
+    while (st.length) {
+      const a = st.pop(), base = a * 6;
+      for (let d = 0; d < 6; d++) {
+        const b = NB[base + d]; if (seen[b] === gen || this.cell[b]) continue;
+        const o1 = this.cell[NB[base + (d + 5) % 6]] !== 0, o2 = this.cell[NB[base + (d + 1) % 6]] !== 0;
+        if (o1 === o2) continue;
+        seen[b] = gen; st.push(b); out.push(b);
+      }
+    }
+    this.cell[p] = col; return out;
+  }
+  placements() {
+    if (this.ply === 0) return [ORIGIN];
+    const out = [];
+    if (this.ply === 1) { const w = this.pcs[0][0]; for (let d = 0; d < 6; d++) out.push(NB[w * 6 + d]); return out; }
+    if (this.hand[this.side] <= 0) return out;
+    const me = this.side + 1; if (++gen > 1e9) { seen.fill(0); gen = 1; }
+    for (const p of this.pcs[this.side]) for (let d = 0; d < 6; d++) {
+      const c = NB[p * 6 + d]; if (seen[c] === gen || this.cell[c]) continue; seen[c] = gen;
+      let ok = true; for (let e = 0; e < 6; e++) { const x = this.cell[NB[c * 6 + e]]; if (x && x !== me) { ok = false; break; } }
+      if (ok) out.push(c);
+    }
+    return out;
+  }
+  moves() {
+    const out = this.placements().map(mPlace);
+    if (this.ply >= 2) for (const p of this.liftable(this.side)) for (const b of this.dests(p)) out.push(mMove(p, b));
+    return out;
+  }
+  put(c, col) { this.cell[c] = col; const k = c * 2 + col - 1; this.h1 ^= Z1[k]; this.h2 ^= Z2[k]; }
+  take(c) { const col = this.cell[c], k = c * 2 + col - 1; this.h1 ^= Z1[k]; this.h2 ^= Z2[k]; this.cell[c] = 0; }
+  make(m) {
+    const me = this.side + 1;
+    if (m !== PASS) {
+      const a = mFrom(m), b = mTo(m);
+      if (a < 0) { this.put(b, me); this.pcs[this.side].push(b); this.hand[this.side]--; }
+      else { this.take(a); this.put(b, me); const v = this.pcs[this.side]; v[v.indexOf(a)] = b; }
+    }
+    this.side ^= 1; this.ply++; this.h1 ^= ZS1; this.h2 ^= ZS2;
+  }
+  unmake(m) {
+    this.side ^= 1; this.ply--; this.h1 ^= ZS1; this.h2 ^= ZS2;
+    if (m === PASS) return;
+    const a = mFrom(m), b = mTo(m);
+    if (a < 0) { this.take(b); this.pcs[this.side].pop(); this.hand[this.side]++; }
+    else { const me = this.side + 1; this.take(b); this.put(a, me); const v = this.pcs[this.side]; v[v.indexOf(b)] = a; }
+  }
+  locked() {
+    const r = [[], []];
+    for (let c = 0; c < 2; c++) for (const p of this.pcs[c]) if (this.occN(p) === 6) r[c].push(p);
+    return r;
+  }
+  clone() { const c = new Board(); c.cell.set(this.cell); c.pcs = [this.pcs[0].slice(), this.pcs[1].slice()]; c.hand = this.hand.slice(); c.side = this.side; c.ply = this.ply; c.h1 = this.h1; c.h2 = this.h2; return c; }
+  key() { return this.pcs[0].slice().sort().join(',') + '|' + this.pcs[1].slice().sort().join(',') + '|' + this.hand + '|' + this.side; }
+}
+
+function terminal(b) {
+  let w = false, k = false;
+  for (const p of b.pcs[0]) if (b.occN(p) === 6) { w = true; break; }
+  for (const p of b.pcs[1]) if (b.occN(p) === 6) { k = true; break; }
+  if (!w && !k) return null;
+  if (w && k) return 0;
+  return (w ? 0 : 1) === b.side ? -(WIN - b.ply) : WIN - b.ply;
+}
+
+// ---------------- evaluation ----------------
+const WIN = 100000;
+const P = { n2: 1.7, n3: 7.54, n4: 15.59, n5: 40.1, hot: 97.2, place: 6.98, mob: 7.68, ext: 1, lmr: 0, draw: 7.39, pspace: 1.05, starve: 7.89 }; // tuned overnight 17 Dec (SPSA, 6,400 games): beat the earlier weights 203-73-44
+const outside = new Int32Array(C); let ogen = 0;
+// Empty cells an ant could slide round from the outer edge of the hive (with every piece in place).
+function markOutside(b) {
+  if (++ogen > 1e9) { outside.fill(0); ogen = 1; }
+  const ref = b.pcs[0][0] ?? b.pcs[1][0];
+  if (ref === undefined) return;
+  const rq = ref & 63, rr = ref >> 6;
+  let top = -1, best = 1e9;
+  for (let c = 0; c < 2; c++) for (const p of b.pcs[c]) {
+    const dq = (((p & 63) - rq + 96) & 63) - 32, dr = (((p >> 6) - rr + 96) & 63) - 32, v = dr * 1000 + dq;
+    if (v < best) { best = v; top = p; }
+  }
+  const start = NB[top * 6 + 2]; // the cell up-left of the topmost piece is outside
+  outside[start] = ogen; const st = [start];
+  while (st.length) {
+    const a = st.pop(), base = a * 6;
+    for (let d = 0; d < 6; d++) {
+      const x = NB[base + d]; if (outside[x] === ogen || b.cell[x]) continue;
+      const o1 = b.cell[NB[base + (d + 5) % 6]] !== 0, o2 = b.cell[NB[base + (d + 1) % 6]] !== 0;
+      if (o1 === o2) continue;
+      outside[x] = ogen; st.push(x);
+    }
+  }
+}
+function gapOf(b, p) { for (let d = 0; d < 6; d++) { const g = NB[p * 6 + d]; if (!b.cell[g]) return g; } return -1; }
+// Score for the side to move.
+function evaluate(b) {
+  let s = 0, marked = false;
+  const me = b.side;
+  for (let c = 0; c < 2; c++) {
+    const sign = c === me ? -1 : 1; // pressure on my pieces is bad for me
+    for (const p of b.pcs[c]) {
+      const n = b.occN(p);
+      let v = n === 2 ? P.n2 : n === 3 ? P.n3 : n === 4 ? P.n4 : 0;
+      if (n === 5) { if (!marked) { markOutside(b); marked = true; } v = outside[gapOf(b, p)] === ogen ? P.hot : P.n5; }
+      s += sign * v;
+    }
+  }
+  s += P.place * (b.pcs[me].length - b.pcs[me ^ 1].length);
+  if (P.mob && b.ply >= 2) s += P.mob * (b.liftable(me).length - b.liftable(me ^ 1).length);
+  if ((P.pspace || P.starve) && b.ply >= 2) {
+    // room to place: cells touching only your own colour (a side with pieces in reserve and nowhere to put them is starved)
+    const room = c => { const sv = b.side; b.side = c; const n = b.hand[c] > 0 ? b.placements().length : 0; b.side = sv; return n; };
+    const rm = room(me), ro = room(me ^ 1);
+    s += P.pspace * (Math.min(rm, 6) - Math.min(ro, 6));
+    if (b.hand[me] > 0 && rm === 0) s -= P.starve;
+    if (b.hand[me ^ 1] > 0 && ro === 0) s += P.starve;
+  }
+  return s;
+}
+// Can the side to move win at once? (slide one of its pieces into the last gap round an enemy piece)
+function winNow(b) {
+  const op = b.side ^ 1;
+  let lift = null;
+  for (const t of b.pcs[op]) {
+    if (b.occN(t) !== 5) continue;
+    const g = gapOf(b, t);
+    lift = lift || b.liftable(b.side);
+    for (const p of lift) {
+      let adj = false; for (let d = 0; d < 6; d++) if (NB[t * 6 + d] === p) { adj = true; break; }
+      if (adj) continue;
+      if (b.dests(p).includes(g)) return mMove(p, g);
+    }
+  }
+  return 0;
+}
+
+// ---------------- search ----------------
+const TTN = 1 << 20, TTM = TTN - 1;
+const tK = new Uint32Array(TTN), tV = new Int32Array(TTN), tD = new Int8Array(TTN), tF = new Int8Array(TTN), tM = new Int32Array(TTN);
+const killers = new Int32Array(128 * 2);
+let nodes = 0, deadline = Infinity, rootPath = new Set(), rootSide = 0, contempt = 20;
+const ABORT = { abort: true };
+
+const cw = new Float32Array(C), cwg = new Int32Array(C); let cgen = 0;
+function orderMoves(b, ms, ttMove, ply) {
+  const op = b.side ^ 1, k1 = killers[ply * 2], k2 = killers[ply * 2 + 1];
+  if (++cgen > 1e9) { cwg.fill(0); cgen = 1; }
+  for (const x of b.pcs[op]) {
+    const n = b.occN(x), w = n >= 4 ? 20 * n : n;
+    for (let d = 0; d < 6; d++) { const c = NB[x * 6 + d]; if (cwg[c] !== cgen) { cwg[c] = cgen; cw[c] = 0; } cw[c] += w; }
+  }
+  const n = ms.length, sc = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const m = ms[i];
+    if (m === ttMove) sc[i] = 1e9;
+    else if (m === k1 || m === k2) sc[i] = 1e6;
+    else { const to = mTo(m); sc[i] = (cwg[to] === cgen ? cw[to] : 0) + (mFrom(m) < 0 ? 3 : 0); }
+  }
+  const idx = new Int32Array(n); for (let i = 0; i < n; i++) idx[i] = i;
+  idx.sort((a, c) => sc[c] - sc[a]);
+  const out = new Array(n); for (let i = 0; i < n; i++) out[i] = ms[idx[i]];
+  return out;
+}
+
+function threatened(b) {
+  for (const p of b.pcs[b.side]) if (b.occN(p) === 5) { markOutside(b); return outside[gapOf(b, p)] === ogen; }
+  return false;
+}
+function search(b, depth, alpha, beta, ply, path, ext = 0) {
+  if ((++nodes & 1023) === 0 && Date.now() > deadline) throw ABORT;
+  const t = terminal(b); if (t !== null) return t;
+  if (ply > 0 && (path.has(b.h1) || rootPath.has(b.h1))) return b.side === rootSide ? -contempt : contempt; // repetition: a draw, which the bot dislikes
+  if (depth <= 0) {
+    if (winNow(b)) return WIN - b.ply - 1;
+    if (P.ext && ext < 2 && threatened(b)) { depth = 1; ext++; }
+    else return evaluate(b);
+  }
+  const slot = b.h1 & TTM; let ttMove = 0;
+  if (tK[slot] === b.h2) {
+    ttMove = tM[slot];
+    if (tD[slot] >= depth && ply > 0) {
+      const v = tV[slot], f = tF[slot];
+      if (f === 0) return v; if (f === 1 && v >= beta) return v; if (f === 2 && v <= alpha) return v;
+    }
+  }
+  let ms = b.moves(); if (!ms.length) ms = [PASS];
+  ms = orderMoves(b, ms, ttMove, ply);
+  const a0 = alpha; let best = -WIN * 2, bestM = ms[0];
+  path.add(b.h1);
+  for (let i = 0; i < ms.length; i++) {
+    const m = ms[i];
+    b.make(m);
+    let v;
+    if (i === 0) v = -search(b, depth - 1, -beta, -alpha, ply + 1, path, ext);
+    else {
+      // late moves: a shallower null-window look first, the full search only if it might be better
+      const r = P.lmr && depth >= 3 && i >= 4 && m !== ttMove ? (i >= 12 ? 2 : 1) : 0;
+      v = -search(b, depth - 1 - r, -alpha - 1, -alpha, ply + 1, path, ext);
+      if (v > alpha && (r || v < beta)) v = -search(b, depth - 1, -beta, -alpha, ply + 1, path, ext);
+    }
+    b.unmake(m);
+    if (v > best) { best = v; bestM = m; }
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) { if (killers[ply * 2] !== m) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } break; }
+  }
+  path.delete(b.h1);
+  tK[slot] = b.h2; tV[slot] = best; tD[slot] = depth; tM[slot] = bestM; tF[slot] = best <= a0 ? 2 : best >= beta ? 1 : 0;
+  return best;
+}
+
+// Best move within `ms` milliseconds (and at most maxDepth plies). history: h1 hashes of earlier positions this game.
+function think(b0, { ms = 1000, maxDepth = 20, noise = 0, history = [], drawScore = P.draw } = {}) {
+  const b = Board.prototype.clone.call(b0); // our own copy: the search may stop part-way through a line
+  rootSide = b.side; contempt = drawScore;
+  let moves = b.moves(); if (!moves.length) return { move: PASS, depth: 0, score: 0 };
+  if (moves.length === 1) return { move: moves[0], depth: 0, score: 0 };
+  const w = winNow(b); if (w) return { move: w, depth: 1, score: WIN };
+  const start = Date.now(); deadline = start + ms; nodes = 0; rootPath = new Set(history);
+  killers.fill(0);
+  let best = moves[0], bestScore = 0, done = 0;
+  let scored = moves.map(m => ({ m, v: 0 }));
+  for (let d = 1; d <= maxDepth; d++) {
+    try {
+      let alpha = -WIN * 2;
+      const path = new Set([b.h1]);
+      for (const s of scored) {
+        b.make(s.m);
+        let v;
+        if (rootPath.has(b.h1)) v = -contempt; else v = -search(b, d - 1, -WIN * 2, -(alpha - noise), 1, path);
+        b.unmake(s.m);
+        s.v = v + (noise ? Math.random() * noise : 0);
+        if (s.v > alpha) alpha = s.v;
+      }
+    } catch (e) { if (!e.abort) throw e; break; }
+    scored.sort((x, y) => y.v - x.v); best = scored[0].m; bestScore = scored[0].v; done = d;
+    if (Math.abs(bestScore) > WIN / 2) break;
+    if (Date.now() - start > ms * 0.45) break;
+  }
+  return { move: best, depth: done, score: bestScore, nodes };
+}
+
+if (typeof module !== 'undefined') module.exports = { Board, think, PASS, mFrom, mTo, mPlace, mMove, ORIGIN, terminal, evaluate, P };

@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KikkōGo</title>
+<meta name="description" content="KikkōGo (亀甲碁): a two-player strategy game where every piece moves. Surround any enemy piece on all six sides to win. Play a bot or a friend in your browser.">
+<meta property="og:title" content="KikkōGo · Six sides to win">
+<meta property="og:description" content="Hive's rules, Go's stones. Surround any enemy piece on all six sides to win. Play a bot or a friend in your browser.">
+<meta property="og:image" content="https://kikkogo.com/assets/social-preview.png">
+<meta property="og:url" content="https://kikkogo.com/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<meta name="claude:search" content="KikkōGo (also spelled KikkoGo) is a two-player abstract strategy game played with black and white hexagon tiles, in the spirit of Hive. Every piece moves like a Hive ant; surround any enemy piece on all six sides to win. Play against a bot at four strengths or pass and play against a friend, with sound effects and a dark mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Noto+Serif+JP:wght@600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#E9E3D3;--panel:#F6F2E7;--ink:#161616;--mut:#5A564C;--line:#D3CBB6;--bp:#161616;--bpe:#161616;--board:#EFEADD;--red:#C2361B;--green:#1F8A4C;--edge:#161616;--acc:#F2C230;--wp:#F7F4EB}
+@media (prefers-color-scheme:dark){:root:not([data-hl=light]):not([data-theme=light]){color-scheme:dark;--bg:#121211;--panel:#1C1B19;--ink:#EFEADC;--mut:#A9A394;--line:#34322D;--bp:#0A0A0A;--bpe:#8C8678;--board:#171615;--red:#FF6A4D;--green:#4CD584;--edge:#8C8678;--acc:#F2C230;--wp:#F7F4EB}}
+:root[data-theme=dark]:not([data-hl=light]),:root[data-hl=dark]{color-scheme:dark;--bg:#121211;--panel:#1C1B19;--ink:#EFEADC;--mut:#A9A394;--line:#34322D;--bp:#0A0A0A;--bpe:#8C8678;--board:#171615;--red:#FF6A4D;--green:#4CD584;--edge:#8C8678;--acc:#F2C230;--wp:#F7F4EB}
+:root[data-hl=light]{color-scheme:light;--bg:#E9E3D3;--panel:#F6F2E7;--ink:#161616;--mut:#5A564C;--line:#D3CBB6;--bp:#161616;--bpe:#161616;--board:#EFEADD;--red:#C2361B;--green:#1F8A4C;--edge:#161616;--acc:#F2C230;--wp:#F7F4EB}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Space Grotesk',system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,svg [tabindex]:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px clamp(16px,3vw,32px);border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:14px}
+.brand svg{width:76px;height:76px;flex:none}
+.brand h1{margin:0;font-size:32px;line-height:1.05;font-weight:700;letter-spacing:-.5px}
+.brand p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.kanji{font-family:'Noto Serif JP',serif;font-size:18px;font-weight:600;color:var(--mut);letter-spacing:3px;margin-left:6px;vertical-align:middle}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tb{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.tb:hover{border-color:var(--mut)}
+.tb svg{width:18px;height:18px}
+</style>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 400 400" aria-hidden="true" id="logo"></svg>
+    <div><h1>KikkōGo <span class="kanji" lang="ja">亀甲碁</span></h1><p>Six sides to win</p></div>
+  </div>
+  <div class="tools">
+    <button class="tb" id="rulesBtn" type="button">Rules</button>
+    <button class="tb" id="soundBtn" type="button" aria-pressed="true"></button>
+    <button class="tb" id="themeBtn" type="button" aria-pressed="false"></button>
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:260px minmax(0,1fr) 270px;gap:16px;padding:16px clamp(16px,3vw,32px) 32px;max-width:1440px;margin:0 auto}
+@media(max-width:1020px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#boardWrap{grid-column:1/-1;order:-1}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr)}#setup{order:2}#boardWrap{min-height:min(62vh,560px)}#board{min-height:320px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card h2{margin:0;font-size:15px;font-weight:700}
+.lab{font-size:13px;color:var(--mut);margin-bottom:6px}
+.seg{display:flex;border:1px solid var(--line);border-radius:22px;padding:3px;background:var(--bg)}
+.seg button{flex:1;min-height:40px;border:0;border-radius:19px;background:none;cursor:pointer;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.row{display:flex;gap:8px}
+.btn{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#161616;font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px}
+.sw input{width:20px;height:20px;accent-color:var(--acc);margin:0}
+</style>
+<main>
+  <section class="card" id="setup" aria-label="Game setup">
+    <div><div class="lab">Opponent</div>
+      <div class="seg" id="modeSeg"><button type="button" data-v="bot">Bot</button><button type="button" data-v="pvp">Friend</button></div></div>
+    <div id="botOpts">
+      <div class="lab">You play</div>
+      <div class="seg" id="sideSeg"><button type="button" data-v="0">White</button><button type="button" data-v="1">Black</button></div>
+      <p id="sideNote" style="margin:6px 0 0;font-size:13px;color:var(--mut)" aria-live="polite"></p>
+      <div class="lab" style="margin-top:12px"><label for="level">Bot strength</label></div>
+      <select id="level">
+        <option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option><option value="4">Expert</option>
+      </select>
+    </div>
+    <div class="row"><button class="btn main" id="newBtn" type="button">New game</button><button class="btn" id="undoBtn" type="button">Takeback</button></div>
+  </section>
+
+  <style>
+  #boardWrap{position:relative;background:var(--board);border:1px solid var(--line);border-radius:14px;min-height:min(72vh,640px);display:flex;flex-direction:column;overflow:hidden}
+  #status{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:500;min-height:52px}
+  #status .dot{width:16px;height:16px;flex:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+  #board{flex:1;width:100%;height:100%;min-height:420px;touch-action:manipulation;user-select:none}
+  .pc{stroke-width:2.5;stroke-linejoin:round;cursor:default}
+  .pc.w{fill:var(--wp);stroke:#161616}
+  .pc.b{fill:var(--bp);stroke:var(--bpe)}
+  .pc.mine{cursor:grab;touch-action:none}
+  .pc.sel{stroke:var(--acc);stroke-width:6}
+  .pc.lock{stroke:var(--red);stroke-width:6;animation:pulse 1s ease-in-out infinite alternate}
+  @keyframes pulse{from{stroke-opacity:1}to{stroke-opacity:.35}}
+  .tg{fill:var(--acc);fill-opacity:.18;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:6 5;cursor:pointer}
+  .tg:hover{fill-opacity:.45}
+  .tg.first{fill:var(--green);stroke:var(--green);stroke-width:6;stroke-dasharray:none;animation:pulse 1s ease-in-out infinite alternate}
+  .last{fill:var(--acc);pointer-events:none}
+  .num{font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .num.w{fill:#161616}.num.b{fill:var(--wp)}
+  .grid{fill:none;stroke:var(--line);stroke-width:1.2;opacity:.55;pointer-events:none}
+  .ghost{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:4 6}
+  #thinking{position:absolute;right:14px;bottom:12px;font-size:13px;color:var(--mut)}
+  </style>
+  <section id="boardWrap" aria-label="Board">
+    <div id="status" role="status" aria-live="polite"><span class="dot" id="sdot"></span><span id="stext"></span></div>
+    <svg id="board" role="img" aria-label="KikkōGo board"></svg>
+    <div id="thinking"></div>
+  </section>
+
+  <style>
+  .res{display:flex;flex-direction:column;gap:8px}
+  .rhead{display:flex;justify-content:space-between;align-items:baseline}
+  .rhead b{font-size:15px}.rhead span{color:var(--mut);font-size:14px}
+  .stack{display:flex;flex-wrap:wrap;gap:4px;min-height:34px}
+  .rp{width:30px;height:34px;border:0;padding:2px;cursor:default;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);touch-action:none}
+  .rp::after{content:"";display:block;width:100%;height:100%;clip-path:inherit}
+  .stack.w .rp{background:#161616}.stack.w .rp::after{background:var(--wp)}
+  .stack.b .rp{background:var(--bpe)}.stack.b .rp::after{background:var(--bp)}
+  .rp:enabled{cursor:grab}.rp:enabled:hover{transform:translateY(-2px)}
+  .rp[aria-pressed=true]{background:var(--acc)!important;padding:3px}
+  .rp:disabled{opacity:.85}
+  #ghost{position:fixed;left:0;top:0;width:52px;height:60px;padding:3px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);pointer-events:none;display:none;z-index:9;opacity:.9;background:var(--acc)}
+  #ghost::after{content:"";display:block;width:100%;height:100%;clip-path:inherit}
+  #ghost.w::after{background:var(--wp)}#ghost.b::after{background:var(--bp)}
+  #log{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto;font-size:14px;display:grid;grid-template-columns:2.2em 1fr 1fr;gap:2px 8px}
+  #log li{display:contents}
+  #log .n{color:var(--mut)}
+  </style>
+  <section class="card" aria-label="Reserves and moves">
+    <div class="res" id="res0"></div>
+    <div class="res" id="res1"></div>
+    <div><h2>Moves</h2><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label><ol id="log"></ol></div>
+  </section>
+</main>
+
+<div id="ghost" aria-hidden="true"></div>
+<style>
+dialog{max-width:560px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:24px}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h2{margin:0 0 8px;font-size:26px}
+dialog li{margin-bottom:8px}
+</style>
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <h2 id="rulesTitle">How to play KikkōGo</h2>
+  <p style="margin:0 0 10px;color:var(--mut)">28 identical hexagons: 14 White, 14 Black.</p>
+  <ul style="padding-left:20px;margin:0 0 16px">
+    <li><b>Setup &amp; placement.</b> White places one piece to start. Black places one piece next to it. After that, place a new piece touching only your own colour, or move one of your pieces on the board.</li>
+    <li><b>Movement.</b> A piece slides any number of spaces around the outside of the group, as long as it can physically fit through each gap.</li>
+    <li><b>One group.</b> All pieces must stay in one connected group at all times, even mid-move. A piece whose removal would split the group can't move.</li>
+    <li><b>Forced pass.</b> With no legal placement or move, you pass.</li>
+    <li><b>Winning &amp; draws.</b> When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it’s a draw. The same position for the third time is also a draw.</li>
+  </ul>
+  <button class="btn main" id="rulesClose" type="button" style="width:100%">Got it</button>
+</dialog>
+
+<dialog id="confirmNew" aria-labelledby="cnTitle">
+  <h2 id="cnTitle">Start a new game?</h2>
+  <p style="margin:0 0 16px;color:var(--mut)">The game in progress will be lost.</p>
+  <div class="row"><button class="btn" id="cnKeep" type="button">Keep playing</button><button class="btn main" id="cnGo" type="button">New game</button></div>
+</dialog>
+<script id="engineSrc" type="text/plain">
+// KikkōGo engine: rules, evaluation and search. Plain JS, no dependencies, so the same source runs in node
+// (tests), in the page and in a Web Worker.
+const N = 64, C = N * N, DQ = [1, 1, 0, -1, -1, 0], DR = [0, -1, -1, 0, 1, 1], HAND = 14;
+const ix = (q, r) => (q & 63) | ((r & 63) << 6);
+const NB = new Int16Array(C * 6);
+for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) for (let d = 0; d < 6; d++) NB[ix(q, r) * 6 + d] = ix(q + DQ[d], r + DR[d]);
+const ORIGIN = ix(0, 0);
+const seen = new Int32Array(C); let gen = 0; // visit stamps; reset well before they outgrow the Int32 array (a long session hit that)
+const PASS = -1;
+const mPlace = to => to, mMove = (a, b) => (a + 1) * C + b;
+const mFrom = m => Math.floor(m / C) - 1, mTo = m => m % C;
+
+// Zobrist keys (two 32-bit halves)
+let rs = 0x9e3779b9;
+const rnd = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return rs >>> 0; };
+const Z1 = new Uint32Array(C * 2), Z2 = new Uint32Array(C * 2);
+for (let i = 0; i < C * 2; i++) { Z1[i] = rnd(); Z2[i] = rnd(); }
+const ZS1 = rnd(), ZS2 = rnd();
+
+class Board {
+  constructor() { this.cell = new Uint8Array(C); this.pcs = [[], []]; this.hand = [HAND, HAND]; this.side = 0; this.ply = 0; this.h1 = 0; this.h2 = 0; }
+  total() { return this.pcs[0].length + this.pcs[1].length; }
+  occN(c) { let n = 0; for (let d = 0; d < 6; d++) if (this.cell[NB[c * 6 + d]]) n++; return n; }
+  canLift(p) {
+    const tot = this.total(); if (tot <= 1) return false;
+    let start = -1; for (let d = 0; d < 6; d++) { const n = NB[p * 6 + d]; if (this.cell[n]) { start = n; break; } }
+    if (start < 0) return false;
+    if (++gen > 1e9) { seen.fill(0); gen = 1; } seen[p] = gen; seen[start] = gen; const st = [start]; let cnt = 1;
+    while (st.length) { const a = st.pop(); for (let d = 0; d < 6; d++) { const b = NB[a * 6 + d]; if (seen[b] !== gen && this.cell[b]) { seen[b] = gen; cnt++; st.push(b); } } }
+    return cnt === tot - 1;
+  }
+  // Pieces that can be lifted without splitting the hive (not articulation points), for one colour.
+  liftable(side) {
+    const tot = this.total(), out = [];
+    if (tot <= 1) return out;
+    if (++gen > 1e9) { seen.fill(0); gen = 1; } const g0 = gen; let t = 0;
+    const root = this.pcs[0][0] ?? this.pcs[1][0];
+    const cut = this._cut || (this._cut = new Int32Array(C)), disc = this._disc || (this._disc = new Int32Array(C)), low = this._low || (this._low = new Int32Array(C));
+    const cell = this.cell;
+    const dfs = (u, parent) => {
+      seen[u] = g0; disc[u] = low[u] = ++t; let kids = 0;
+      for (let d = 0; d < 6; d++) {
+        const v = NB[u * 6 + d]; if (!cell[v]) continue;
+        if (seen[v] !== g0) {
+          kids++; dfs(v, u);
+          if (low[v] < low[u]) low[u] = low[v];
+          if (parent !== -1 && low[v] >= disc[u]) cut[u] = g0;
+        } else if (v !== parent && disc[v] < low[u]) low[u] = disc[v];
+      }
+      if (parent === -1 && kids > 1) cut[u] = g0;
+    };
+    dfs(root, -1);
+    for (const p of this.pcs[side]) if (cut[p] !== g0) out.push(p);
+    return out;
+  }
+  dests(p) {
+    const col = this.cell[p]; this.cell[p] = 0; if (++gen > 1e9) { seen.fill(0); gen = 1; } seen[p] = gen; const st = [p], out = [];
+    while (st.length) {
+      const a = st.pop(), base = a * 6;
+      for (let d = 0; d < 6; d++) {
+        const b = NB[base + d]; if (seen[b] === gen || this.cell[b]) continue;
+        const o1 = this.cell[NB[base + (d + 5) % 6]] !== 0, o2 = this.cell[NB[base + (d + 1) % 6]] !== 0;
+        if (o1 === o2) continue;
+        seen[b] = gen; st.push(b); out.push(b);
+      }
+    }
+    this.cell[p] = col; return out;
+  }
+  placements() {
+    if (this.ply === 0) return [ORIGIN];
+    const out = [];
+    if (this.ply === 1) { const w = this.pcs[0][0]; for (let d = 0; d < 6; d++) out.push(NB[w * 6 + d]); return out; }
+    if (this.hand[this.side] <= 0) return out;
+    const me = this.side + 1; if (++gen > 1e9) { seen.fill(0); gen = 1; }
+    for (const p of this.pcs[this.side]) for (let d = 0; d < 6; d++) {
+      const c = NB[p * 6 + d]; if (seen[c] === gen || this.cell[c]) continue; seen[c] = gen;
+      let ok = true; for (let e = 0; e < 6; e++) { const x = this.cell[NB[c * 6 + e]]; if (x && x !== me) { ok = false; break; } }
+      if (ok) out.push(c);
+    }
+    return out;
+  }
+  moves() {
+    const out = this.placements().map(mPlace);
+    if (this.ply >= 2) for (const p of this.liftable(this.side)) for (const b of this.dests(p)) out.push(mMove(p, b));
+    return out;
+  }
+  put(c, col) { this.cell[c] = col; const k = c * 2 + col - 1; this.h1 ^= Z1[k]; this.h2 ^= Z2[k]; }
+  take(c) { const col = this.cell[c], k = c * 2 + col - 1; this.h1 ^= Z1[k]; this.h2 ^= Z2[k]; this.cell[c] = 0; }
+  make(m) {
+    const me = this.side + 1;
+    if (m !== PASS) {
+      const a = mFrom(m), b = mTo(m);
+      if (a < 0) { this.put(b, me); this.pcs[this.side].push(b); this.hand[this.side]--; }
+      else { this.take(a); this.put(b, me); const v = this.pcs[this.side]; v[v.indexOf(a)] = b; }
+    }
+    this.side ^= 1; this.ply++; this.h1 ^= ZS1; this.h2 ^= ZS2;
+  }
+  unmake(m) {
+    this.side ^= 1; this.ply--; this.h1 ^= ZS1; this.h2 ^= ZS2;
+    if (m === PASS) return;
+    const a = mFrom(m), b = mTo(m);
+    if (a < 0) { this.take(b); this.pcs[this.side].pop(); this.hand[this.side]++; }
+    else { const me = this.side + 1; this.take(b); this.put(a, me); const v = this.pcs[this.side]; v[v.indexOf(b)] = a; }
+  }
+  locked() {
+    const r = [[], []];
+    for (let c = 0; c < 2; c++) for (const p of this.pcs[c]) if (this.occN(p) === 6) r[c].push(p);
+    return r;
+  }
+  clone() { const c = new Board(); c.cell.set(this.cell); c.pcs = [this.pcs[0].slice(), this.pcs[1].slice()]; c.hand = this.hand.slice(); c.side = this.side; c.ply = this.ply; c.h1 = this.h1; c.h2 = this.h2; return c; }
+  key() { return this.pcs[0].slice().sort().join(',') + '|' + this.pcs[1].slice().sort().join(',') + '|' + this.hand + '|' + this.side; }
+}
+
+function terminal(b) {
+  let w = false, k = false;
+  for (const p of b.pcs[0]) if (b.occN(p) === 6) { w = true; break; }
+  for (const p of b.pcs[1]) if (b.occN(p) === 6) { k = true; break; }
+  if (!w && !k) return null;
+  if (w && k) return 0;
+  return (w ? 0 : 1) === b.side ? -(WIN - b.ply) : WIN - b.ply;
+}
+
+// ---------------- evaluation ----------------
+const WIN = 100000;
+const P = { n2: 1.7, n3: 7.54, n4: 15.59, n5: 40.1, hot: 97.2, place: 6.98, mob: 7.68, ext: 1, lmr: 0, draw: 7.39, pspace: 1.05, starve: 7.89 }; // tuned overnight 17 Dec (SPSA, 6,400 games): beat the earlier weights 203-73-44
+const outside = new Int32Array(C); let ogen = 0;
+// Empty cells an ant could slide round from the outer edge of the hive (with every piece in place).
+function markOutside(b) {
+  if (++ogen > 1e9) { outside.fill(0); ogen = 1; }
+  const ref = b.pcs[0][0] ?? b.pcs[1][0];
+  if (ref === undefined) return;
+  const rq = ref & 63, rr = ref >> 6;
+  let top = -1, best = 1e9;
+  for (let c = 0; c < 2; c++) for (const p of b.pcs[c]) {
+    const dq = (((p & 63) - rq + 96) & 63) - 32, dr = (((p >> 6) - rr + 96) & 63) - 32, v = dr * 1000 + dq;
+    if (v < best) { best = v; top = p; }
+  }
+  const start = NB[top * 6 + 2]; // the cell up-left of the topmost piece is outside
+  outside[start] = ogen; const st = [start];
+  while (st.length) {
+    const a = st.pop(), base = a * 6;
+    for (let d = 0; d < 6; d++) {
+      const x = NB[base + d]; if (outside[x] === ogen || b.cell[x]) continue;
+      const o1 = b.cell[NB[base + (d + 5) % 6]] !== 0, o2 = b.cell[NB[base + (d + 1) % 6]] !== 0;
+      if (o1 === o2) continue;
+      outside[x] = ogen; st.push(x);
+    }
+  }
+}
+function gapOf(b, p) { for (let d = 0; d < 6; d++) { const g = NB[p * 6 + d]; if (!b.cell[g]) return g; } return -1; }
+// Score for the side to move.
+function evaluate(b) {
+  let s = 0, marked = false;
+  const me = b.side;
+  for (let c = 0; c < 2; c++) {
+    const sign = c === me ? -1 : 1; // pressure on my pieces is bad for me
+    for (const p of b.pcs[c]) {
+      const n = b.occN(p);
+      let v = n === 2 ? P.n2 : n === 3 ? P.n3 : n === 4 ? P.n4 : 0;
+      if (n === 5) { if (!marked) { markOutside(b); marked = true; } v = outside[gapOf(b, p)] === ogen ? P.hot : P.n5; }
+      s += sign * v;
+    }
+  }
+  s += P.place * (b.pcs[me].length - b.pcs[me ^ 1].length);
+  if (P.mob && b.ply >= 2) s += P.mob * (b.liftable(me).length - b.liftable(me ^ 1).length);
+  if ((P.pspace || P.starve) && b.ply >= 2) {
+    // room to place: cells touching only your own colour (a side with pieces in reserve and nowhere to put them is starved)
+    const room = c => { const sv = b.side; b.side = c; const n = b.hand[c] > 0 ? b.placements().length : 0; b.side = sv; return n; };
+    const rm = room(me), ro = room(me ^ 1);
+    s += P.pspace * (Math.min(rm, 6) - Math.min(ro, 6));
+    if (b.hand[me] > 0 && rm === 0) s -= P.starve;
+    if (b.hand[me ^ 1] > 0 && ro === 0) s += P.starve;
+  }
+  return s;
+}
+// Can the side to move win at once? (slide one of its pieces into the last gap round an enemy piece)
+function winNow(b) {
+  const op = b.side ^ 1;
+  let lift = null;
+  for (const t of b.pcs[op]) {
+    if (b.occN(t) !== 5) continue;
+    const g = gapOf(b, t);
+    lift = lift || b.liftable(b.side);
+    for (const p of lift) {
+      let adj = false; for (let d = 0; d < 6; d++) if (NB[t * 6 + d] === p) { adj = true; break; }
+      if (adj) continue;
+      if (b.dests(p).includes(g)) return mMove(p, g);
+    }
+  }
+  return 0;
+}
+
+// ---------------- search ----------------
+const TTN = 1 << 20, TTM = TTN - 1;
+const tK = new Uint32Array(TTN), tV = new Int32Array(TTN), tD = new Int8Array(TTN), tF = new Int8Array(TTN), tM = new Int32Array(TTN);
+const killers = new Int32Array(128 * 2);
+let nodes = 0, deadline = Infinity, rootPath = new Set(), rootSide = 0, contempt = 20;
+const ABORT = { abort: true };
+
+const cw = new Float32Array(C), cwg = new Int32Array(C); let cgen = 0;
+function orderMoves(b, ms, ttMove, ply) {
+  const op = b.side ^ 1, k1 = killers[ply * 2], k2 = killers[ply * 2 + 1];
+  if (++cgen > 1e9) { cwg.fill(0); cgen = 1; }
+  for (const x of b.pcs[op]) {
+    const n = b.occN(x), w = n >= 4 ? 20 * n : n;
+    for (let d = 0; d < 6; d++) { const c = NB[x * 6 + d]; if (cwg[c] !== cgen) { cwg[c] = cgen; cw[c] = 0; } cw[c] += w; }
+  }
+  const n = ms.length, sc = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const m = ms[i];
+    if (m === ttMove) sc[i] = 1e9;
+    else if (m === k1 || m === k2) sc[i] = 1e6;
+    else { const to = mTo(m); sc[i] = (cwg[to] === cgen ? cw[to] : 0) + (mFrom(m) < 0 ? 3 : 0); }
+  }
+  const idx = new Int32Array(n); for (let i = 0; i < n; i++) idx[i] = i;
+  idx.sort((a, c) => sc[c] - sc[a]);
+  const out = new Array(n); for (let i = 0; i < n; i++) out[i] = ms[idx[i]];
+  return out;
+}
+
+function threatened(b) {
+  for (const p of b.pcs[b.side]) if (b.occN(p) === 5) { markOutside(b); return outside[gapOf(b, p)] === ogen; }
+  return false;
+}
+function search(b, depth, alpha, beta, ply, path, ext = 0) {
+  if ((++nodes & 1023) === 0 && Date.now() > deadline) throw ABORT;
+  const t = terminal(b); if (t !== null) return t;
+  if (ply > 0 && (path.has(b.h1) || rootPath.has(b.h1))) return b.side === rootSide ? -contempt : contempt; // repetition: a draw, which the bot dislikes
+  if (depth <= 0) {
+    if (winNow(b)) return WIN - b.ply - 1;
+    if (P.ext && ext < 2 && threatened(b)) { depth = 1; ext++; }
+    else return evaluate(b);
+  }
+  const slot = b.h1 & TTM; let ttMove = 0;
+  if (tK[slot] === b.h2) {
+    ttMove = tM[slot];
+    if (tD[slot] >= depth && ply > 0) {
+      const v = tV[slot], f = tF[slot];
+      if (f === 0) return v; if (f === 1 && v >= beta) return v; if (f === 2 && v <= alpha) return v;
+    }
+  }
+  let ms = b.moves(); if (!ms.length) ms = [PASS];
+  ms = orderMoves(b, ms, ttMove, ply);
+  const a0 = alpha; let best = -WIN * 2, bestM = ms[0];
+  path.add(b.h1);
+  for (let i = 0; i < ms.length; i++) {
+    const m = ms[i];
+    b.make(m);
+    let v;
+    if (i === 0) v = -search(b, depth - 1, -beta, -alpha, ply + 1, path, ext);
+    else {
+      // late moves: a shallower null-window look first, the full search only if it might be better
+      const r = P.lmr && depth >= 3 && i >= 4 && m !== ttMove ? (i >= 12 ? 2 : 1) : 0;
+      v = -search(b, depth - 1 - r, -alpha - 1, -alpha, ply + 1, path, ext);
+      if (v > alpha && (r || v < beta)) v = -search(b, depth - 1, -beta, -alpha, ply + 1, path, ext);
+    }
+    b.unmake(m);
+    if (v > best) { best = v; bestM = m; }
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) { if (killers[ply * 2] !== m) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; } break; }
+  }
+  path.delete(b.h1);
+  tK[slot] = b.h2; tV[slot] = best; tD[slot] = depth; tM[slot] = bestM; tF[slot] = best <= a0 ? 2 : best >= beta ? 1 : 0;
+  return best;
+}
+
+// Best move within `ms` milliseconds (and at most maxDepth plies). history: h1 hashes of earlier positions this game.
+function think(b0, { ms = 1000, maxDepth = 20, noise = 0, history = [], drawScore = P.draw } = {}) {
+  const b = Board.prototype.clone.call(b0); // our own copy: the search may stop part-way through a line
+  rootSide = b.side; contempt = drawScore;
+  let moves = b.moves(); if (!moves.length) return { move: PASS, depth: 0, score: 0 };
+  if (moves.length === 1) return { move: moves[0], depth: 0, score: 0 };
+  const w = winNow(b); if (w) return { move: w, depth: 1, score: WIN };
+  const start = Date.now(); deadline = start + ms; nodes = 0; rootPath = new Set(history);
+  killers.fill(0);
+  let best = moves[0], bestScore = 0, done = 0;
+  let scored = moves.map(m => ({ m, v: 0 }));
+  for (let d = 1; d <= maxDepth; d++) {
+    try {
+      let alpha = -WIN * 2;
+      const path = new Set([b.h1]);
+      for (const s of scored) {
+        b.make(s.m);
+        let v;
+        if (rootPath.has(b.h1)) v = -contempt; else v = -search(b, d - 1, -WIN * 2, -(alpha - noise), 1, path);
+        b.unmake(s.m);
+        s.v = v + (noise ? Math.random() * noise : 0);
+        if (s.v > alpha) alpha = s.v;
+      }
+    } catch (e) { if (!e.abort) throw e; break; }
+    scored.sort((x, y) => y.v - x.v); best = scored[0].m; bestScore = scored[0].v; done = d;
+    if (Math.abs(bestScore) > WIN / 2) break;
+    if (Date.now() - start > ms * 0.45) break;
+  }
+  return { move: best, depth: done, score: bestScore, nodes };
+}
+
+if (typeof module !== 'undefined') module.exports = { Board, think, PASS, mFrom, mTo, mPlace, mMove, ORIGIN, terminal, evaluate, P };
+</script>
+<script>
+{
+// ---------- engine (rules + bot), shared with the bot's worker ----------
+const ENGINE_SRC = document.getElementById('engineSrc').textContent;
+const { Board, think, PASS, mFrom, mTo, mPlace, mMove, ORIGIN } = new Function(ENGINE_SRC + '\nreturn { Board, think, PASS, mFrom, mTo, mPlace, mMove, ORIGIN };')();
+const LEVELS = { 1: { ms: 300, maxDepth: 1, noise: 30 }, 2: { ms: 600, maxDepth: 2, noise: 8 }, 3: { ms: 1200, noise: 2 }, 4: { ms: 3500, noise: 0 } };
+let worker = null, jobId = 0;
+try {
+  const url = URL.createObjectURL(new Blob([ENGINE_SRC + `
+onmessage = e => {
+  const { id, hist, opts } = e.data, b = new Board(), history = [];
+  for (const m of hist) { history.push(b.h1); b.make(m); }
+  const r = think(b, Object.assign({}, opts, { history }));
+  postMessage({ id, move: r.move });
+};`], { type: 'text/javascript' }));
+  worker = new Worker(url);
+} catch (e) { worker = null; }
+function askBot(hist, level, done) {
+  const id = ++jobId, opts = LEVELS[level], t0 = Date.now();
+  const finish = m => setTimeout(() => { if (id === jobId) done(m); }, Math.max(0, 450 - (Date.now() - t0)));
+  if (worker) {
+    worker.onmessage = e => { if (e.data.id === id) finish(e.data.move); };
+    worker.onerror = () => { worker = null; askBot(hist, level, done); };
+    worker.postMessage({ id, hist, opts });
+  } else setTimeout(() => {
+    const b = new Board(), history = []; for (const m of hist) { history.push(b.h1); b.make(m); }
+    finish(think(b, Object.assign({}, opts, { history })).move);
+  }, 30);
+}
+
+// ---------- sound ----------
+let ac = null, soundOn = true;
+function tone(freqs, { dur = 0.12, type = 'triangle', gap = 0.09, vol = 0.18, slide = 0 } = {}) {
+  if (!soundOn) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    freqs.forEach((f, i) => {
+      const t = ac.currentTime + i * gap, o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+    });
+  } catch (e) { }
+}
+const SND = {
+  select: () => tone([1180], { dur: 0.05, vol: 0.08, type: 'sine' }),
+  place: () => tone([520, 780], { dur: 0.09, gap: 0.05 }),
+  move: () => tone([330], { dur: 0.16, type: 'sine', slide: 1.7, vol: 0.16 }),
+  error: () => tone([150], { dur: 0.14, type: 'square', vol: 0.06 }),
+  win: () => tone([523, 659, 784, 1047], { dur: 0.22, gap: 0.11 }),
+  lose: () => tone([523, 415, 330, 262], { dur: 0.26, gap: 0.14, type: 'sine' }),
+  draw: () => tone([440, 440], { dur: 0.18, gap: 0.2, type: 'sine' }),
+  pass: () => tone([260, 220], { dur: 0.12, gap: 0.1, type: 'sine', vol: 0.1 })
+};
+
+// ---------- game state ----------
+const $ = id => document.getElementById(id);
+const NAMES = ['White', 'Black'];
+let st = { hist: [], mode: 'bot', human: 0, level: 2 };
+let notes = [], ids = new Map(), counts = [0, 0], showNums = false;
+let board, reps, over = null, sel = null, targets = [], botTimer = null, thinking = false;
+
+function store(k, v) { try { localStorage.setItem('hexlock-' + k, v); } catch (e) { } }
+function load(k) { try { return localStorage.getItem('hexlock-' + k); } catch (e) { return null; } }
+
+// Hive-style notation: pieces are numbered as they are placed; a move names the piece and a neighbour of where it
+// lands, with the side of it: "W4 B2-" (right of B2), "-B2" left, "B2/" up-right, "/B2" down-left, "\\B2" up-left, "B2\\" down-right.
+const DIRF = [r => r + '-', r => r + '/', r => '\\' + r, r => '-' + r, r => '/' + r, r => r + '\\'];
+const DQ = [1, 1, 0, -1, -1, 0], DR = [0, -1, -1, 0, 1, 1];
+function stepCell(c, d) { return ((c & 63) + DQ[d] & 63) | ((((c >> 6) + DR[d]) & 63) << 6); }
+function notate(m) {
+  if (m === PASS) return 'pass';
+  const a = mFrom(m), to = mTo(m), c = board.side;
+  const name = a < 0 ? (c ? 'B' : 'W') + (counts[c] + 1) : ids.get(a);
+  if (!board.total() || (board.total() === 1 && a >= 0)) return name;
+  for (let d = 0; d < 6; d++) {
+    const nb = stepCell(to, (d + 3) % 6); // the neighbour that sees `to` in direction d
+    if (nb !== a && board.cell[nb]) return name + ' ' + DIRF[d](ids.get(nb));
+  }
+  return name;
+}
+function record(m) {
+  notes.push(notate(m));
+  if (m === PASS) return;
+  const a = mFrom(m), to = mTo(m), c = board.side;
+  if (a < 0) ids.set(to, (c ? 'B' : 'W') + (++counts[c])); else { ids.set(to, ids.get(a)); ids.delete(a); }
+}
+function rebuild() {
+  board = new Board(); reps = new Map(); over = null; notes = []; ids = new Map(); counts = [0, 0];
+  for (const m of st.hist) { record(m); board.make(m); bump(); checkEnd(true); }
+  if (!over) checkEnd(true);
+}
+function bump() { const k = board.key(); reps.set(k, (reps.get(k) || 0) + 1); return reps.get(k); }
+function checkEnd(quiet) {
+  const L = board.locked();
+  if (L[0].length || L[1].length) {
+    over = L[0].length && L[1].length ? { kind: 'draw', why: 'both', cells: [...L[0], ...L[1]] } : { kind: 'win', winner: L[0].length ? 1 : 0, cells: [...L[0], ...L[1]] };
+  } else if ((reps.get(board.key()) || 0) >= 3) over = { kind: 'draw', why: 'repeat', cells: [] };
+  else {
+    const n = st.hist.length;
+    if (n >= 2 && st.hist[n - 1] === PASS && st.hist[n - 2] === PASS) over = { kind: 'draw', why: 'stuck', cells: [] };
+  }
+  if (over && !quiet) {
+    if (over.kind === 'draw') SND.draw();
+    else if (st.mode === 'bot' && over.winner !== st.human) SND.lose(); else SND.win();
+  }
+}
+function humanTurn() { return !over && (st.mode === 'pvp' || board.side === st.human); }
+
+function play(m) {
+  const from = m === PASS ? -2 : mFrom(m);
+  record(m); st.hist.push(m); board.make(m); bump(); sel = null; targets = [];
+  if (m === PASS) SND.pass(); else if (from < 0) SND.place(); else SND.move();
+  checkEnd(false); render(); save(); schedule();
+}
+function schedule() {
+  clearTimeout(botTimer);
+  if (over) return;
+  const legal = board.moves();
+  if (!legal.length) { botTimer = setTimeout(() => play(PASS), 900); return; }
+  if (humanTurn() && board.ply < 2) { sel = { type: 'place' }; targets = board.placements(); render(); }
+  if (st.mode === 'bot' && board.side !== st.human) {
+    thinking = true; render();
+    askBot(st.hist.slice(), st.level, m => { thinking = false; play(m); });
+  }
+}
+function newGame() { clearTimeout(botTimer); jobId++; thinking = false; if (st.nextHuman === 0 || st.nextHuman === 1) st.human = st.nextHuman; if (st.nextMode === 'bot' || st.nextMode === 'pvp') st.mode = st.nextMode; st.hist = []; sel = null; targets = []; rebuild(); render(); save(); schedule(); }
+function undo() {
+  if (thinking || !st.hist.length) return;
+  clearTimeout(botTimer);
+  st.hist.pop();
+  if (st.mode === 'bot') while (st.hist.length && (st.hist.length % 2) !== st.human) st.hist.pop();
+  sel = null; targets = []; rebuild(); render(); save(); schedule();
+}
+function save() { window.claude?.hot?.snapshot?.(() => st); }
+
+// ---------- drawing ----------
+const S = 30, SQ3 = Math.sqrt(3);
+const sgn = v => (v >= 32 ? v - 64 : v);
+function hexPts(x, y, r) { let s = ''; for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 90); s += (x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1) + ' '; } return s; }
+function pos(c, ref) {
+  const q = sgn(((c & 63) - (ref & 63) + 64) & 63), r = sgn((((c >> 6) & 63) - ((ref >> 6) & 63) + 64) & 63);
+  return [S * SQ3 * (q + r / 2), S * 1.5 * r];
+}
+function render() {
+  const svg = $('board'), ref = board.pcs[0][0] ?? ORIGIN;
+  const all = [...board.pcs[0], ...board.pcs[1]];
+  const pts = all.concat(targets).map(c => pos(c, ref));
+  if (!pts.length) pts.push([0, 0]);
+  let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  const minW = S * SQ3 * 7, minH = S * 1.5 * 6;
+  if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
+  if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
+  const pad = S * 2.2;
+  const vx = x0 - pad, vy = y0 - pad, vw = x1 - x0 + 2 * pad, vh = y1 - y0 + 2 * pad;
+  svg.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
+  // faint hex grid over the visible area, plus a margin for wide screens
+  const ex = Math.max(vw, vh * 2);
+  let grid = '';
+  const r0 = Math.floor((vy - ex) / (1.5 * S)), r1 = Math.ceil((vy + vh + ex) / (1.5 * S));
+  for (let r = r0; r <= r1; r++) {
+    const q0 = Math.floor((vx - ex) / (S * SQ3) - r / 2), q1 = Math.ceil((vx + vw + ex) / (S * SQ3) - r / 2);
+    for (let q = q0; q <= q1; q++) grid += `<polygon class="grid" points="${hexPts(S * SQ3 * (q + r / 2), S * 1.5 * r, S)}"/>`;
+  }
+  const last = st.hist.length ? st.hist[st.hist.length - 1] : PASS;
+  const lockedSet = new Set(over?.cells || []);
+  const mineTurn = humanTurn();
+  let h = grid;
+  if (!all.length && !targets.length) { const [x, y] = pos(ORIGIN, ref); h += `<polygon class="ghost" points="${hexPts(x, y, S * 0.95)}"/>`; }
+  for (let c = 0; c < 2; c++) for (const p of board.pcs[c]) {
+    const [x, y] = pos(p, ref), mine = mineTurn && c === board.side && board.ply >= 2;
+    const cls = ['pc', c ? 'b' : 'w', mine ? 'mine' : '', sel?.type === 'piece' && sel.c === p ? 'sel' : '', lockedSet.has(p) ? 'lock' : ''].join(' ');
+    h += `<polygon class="${cls}" data-c="${p}" points="${hexPts(x, y, S * 0.93)}"${mine ? ` tabindex="0" role="button" aria-label="${NAMES[c]} piece ${ids.get(p)?.slice(1) ?? ''}"` : ''}/>`;
+    if (showNums && ids.has(p)) h += `<text class="num ${c ? 'b' : 'w'}" x="${x}" y="${y}">${ids.get(p).slice(1)}</text>`;
+  }
+  if (last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); h += `<circle class="last" cx="${x}" cy="${showNums ? y + 17 : y}" r="${showNums ? 4 : 5}"/>`; }
+  for (const t of targets) { const [x, y] = pos(t, ref); h += `<polygon class="tg${board.ply === 0 ? ' first' : ''}" data-t="${t}" points="${hexPts(x, y, S * 0.86)}" tabindex="0" role="button" aria-label="Move here"/>`; }
+  svg.innerHTML = h;
+  // status
+  let txt, dot = board.side;
+  if (over) {
+    if (over.kind === 'win') { txt = `${NAMES[over.winner]} wins: a ${NAMES[over.winner ^ 1]} piece is surrounded`; dot = over.winner; }
+    else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : 'Draw: neither player can move';
+  } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes`;
+  else txt = `${NAMES[board.side]}’s turn` + (st.mode === 'bot' ? (board.side === st.human ? ' (you)' : ' (bot)') : '');
+  $('stext').textContent = txt;
+  $('sdot').style.background = dot ? 'var(--bp)' : 'var(--wp)';
+  $('sdot').style.boxShadow = `0 0 0 2px ${dot ? 'var(--bpe)' : '#161616'}`;
+  $('thinking').textContent = thinking ? 'Bot is thinking…' : '';
+  // reserves
+  for (let c = 0; c < 2; c++) {
+    const canPlace = mineTurn && board.side === c && board.placements().length > 0;
+    $('res' + c).innerHTML = `<div class="rhead"><b>${NAMES[c]}${st.mode === 'bot' ? (c === st.human ? ' (you)' : ' (bot)') : ''}</b><span>${board.hand[c]} in reserve</span></div>
+      <div class="stack ${c ? 'b' : 'w'}">${Array.from({ length: board.hand[c] }, (_, i) => `<button class="rp" type="button" data-place="${c}" aria-label="Place a ${NAMES[c]} piece" aria-pressed="${sel?.type === 'place' && board.side === c && i === board.hand[c] - 1}" ${canPlace ? '' : 'disabled'}></button>`).join('')}</div>`;
+  }
+  // log
+  let lg = '';
+  for (let i = 0; i < st.hist.length; i += 2) {
+    lg += `<li><span class="n">${i / 2 + 1}.</span><span>${notes[i] ?? ''}</span><span>${notes[i + 1] ?? ''}</span></li>`;
+  }
+  $('log').innerHTML = lg; $('log').scrollTop = 1e6;
+  $('undoBtn').disabled = thinking || !st.hist.length;
+  // controls
+  const nm = st.nextMode === 'bot' || st.nextMode === 'pvp' ? st.nextMode : st.mode;
+  for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', b.dataset.v === nm);
+  const nh = st.nextHuman === 0 || st.nextHuman === 1 ? st.nextHuman : st.human;
+  for (const b of $('sideSeg').children) b.setAttribute('aria-pressed', +b.dataset.v === nh);
+  $('sideNote').textContent = '';
+  $('botOpts').style.display = nm === 'bot' ? '' : 'none';
+  $('level').value = st.level;
+}
+
+// ---------- input ----------
+function choosePlace() {
+  if (!humanTurn()) return;
+  if (sel?.type === 'place') { sel = null; targets = []; } else { sel = { type: 'place' }; targets = board.placements(); SND.select(); }
+  render();
+}
+function clickPiece(p) {
+  if (!humanTurn() || board.ply < 2) return;
+  if (board.cell[p] !== board.side + 1) { SND.error(); return; }
+  if (sel?.type === 'piece' && sel.c === p) { sel = null; targets = []; render(); return; }
+  if (!board.canLift(p)) { SND.error(); flash('That piece holds the group together, so it can’t move'); return; }
+  const d = board.dests(p);
+  if (!d.length) { SND.error(); flash('That piece has no room to slide'); return; }
+  sel = { type: 'piece', c: p }; targets = d; SND.select(); render();
+}
+function clickTarget(t) {
+  if (!humanTurn() || !sel) return;
+  play(sel.type === 'place' ? mPlace(t) : mMove(sel.c, t));
+}
+let flashT;
+function flash(msg) { $('stext').textContent = msg; clearTimeout(flashT); flashT = setTimeout(render, 1800); }
+// Pointer input: drag a piece onto a highlighted space, or tap a piece and then a space.
+let drag = null;
+const ghost = $('ghost');
+function startDrag(e, kind, c) {
+  const wasSel = kind === 'place' ? sel?.type === 'place' : sel?.type === 'piece' && sel.c === c;
+  if (!wasSel) { if (kind === 'place') choosePlace(); else clickPiece(c); }
+  const ok = kind === 'place' ? sel?.type === 'place' : sel?.type === 'piece' && sel.c === c;
+  if (!ok) return;
+  e.preventDefault();
+  drag = { x: e.clientX, y: e.clientY, moved: false, wasSel };
+  ghost.className = board.side ? 'b' : 'w';
+}
+$('board').addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  const p = e.target.closest('[data-c]');
+  if (p && humanTurn() && board.cell[+p.dataset.c] === board.side + 1) startDrag(e, 'piece', +p.dataset.c);
+});
+for (const c of [0, 1]) $('res' + c).addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  const b = e.target.closest('[data-place]');
+  if (b && !b.disabled) startDrag(e, 'place');
+});
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; ghost.style.display = 'block'; }
+  if (drag.moved) ghost.style.transform = `translate(${e.clientX - 26}px,${e.clientY - 30}px)`;
+});
+addEventListener('pointerup', e => {
+  const el = document.elementFromPoint(e.clientX, e.clientY), t = el?.closest?.('[data-t]');
+  if (drag) {
+    const d = drag; drag = null; ghost.style.display = 'none';
+    if (d.moved) { if (t) clickTarget(+t.dataset.t); }
+    else if (d.wasSel) { sel = null; targets = []; render(); }
+    return;
+  }
+  if (!el || !$('board').contains(el)) return;
+  if (t) clickTarget(+t.dataset.t);
+  else if (!el.closest('[data-c]') && sel) { sel = null; targets = []; render(); }
+  else if (el.closest('[data-c]') && !humanTurn()) return;
+  else if (el.closest('[data-c]')) clickPiece(+el.closest('[data-c]').dataset.c);
+});
+addEventListener('pointercancel', () => { drag = null; ghost.style.display = 'none'; });
+$('board').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const t = e.target.closest('[data-t]'), p = e.target.closest('[data-c]');
+  if (t || p) { e.preventDefault(); t ? clickTarget(+t.dataset.t) : clickPiece(+p.dataset.c); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel && !$('rules').open) { sel = null; targets = []; render(); } });
+for (const c of [0, 1]) $('res' + c).addEventListener('click', e => { if (e.detail === 0 && e.target.closest('[data-place]')) choosePlace(); }); // keyboard
+// A game in progress is only thrown away after asking.
+let pendingNew = null;
+function askNew(apply) {
+  if (!st.hist.length || over) { apply(); newGame(); return; }
+  pendingNew = apply; $('confirmNew').showModal();
+}
+$('cnGo').addEventListener('click', () => { $('confirmNew').close(); const f = pendingNew; pendingNew = null; if (f) { f(); newGame(); } });
+$('cnKeep').addEventListener('click', () => { pendingNew = null; $('confirmNew').close(); });
+$('confirmNew').addEventListener('close', () => { pendingNew = null; });
+// Settings above the buttons take effect from the next new game; only New game starts one.
+$('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.nextMode = b.dataset.v; save(); render(); } });
+// Your colour applies from the next new game, so switching it never interrupts or starts a game.
+$('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.nextHuman = +b.dataset.v; save(); render(); } });
+$('level').addEventListener('change', e => { st.level = +e.target.value; store('level', st.level); save(); render(); });
+$('newBtn').addEventListener('click', () => askNew(() => {}));
+$('numsChk').addEventListener('change', e => { showNums = e.target.checked; store('nums', showNums ? '1' : '0'); render(); });
+$('undoBtn').addEventListener('click', undo);
+$('rulesBtn').addEventListener('click', () => $('rules').showModal());
+$('rulesClose').addEventListener('click', () => $('rules').close());
+
+// theme and sound
+const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const ICON_SND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
+const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>';
+function isDark() { const r = document.documentElement.dataset, t = r.hl || r.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+function drawTools() {
+  const d = isDark();
+  $('themeBtn').innerHTML = (d ? ICON_SUN : ICON_MOON) + (d ? 'Light mode' : 'Dark mode');
+  $('themeBtn').setAttribute('aria-pressed', d);
+  $('soundBtn').innerHTML = (soundOn ? ICON_SND : ICON_MUTE) + (soundOn ? 'Sound on' : 'Sound off');
+  $('soundBtn').setAttribute('aria-pressed', soundOn);
+}
+$('themeBtn').addEventListener('click', () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.hl = t; store('theme', t); drawTools(); });
+$('soundBtn').addEventListener('click', () => { soundOn = !soundOn; store('sound', soundOn ? '1' : '0'); drawTools(); if (soundOn) SND.select(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', drawTools);
+new MutationObserver(drawTools).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// logo: the KikkōGo tortoise, its shell a white hexagon locked in by six black ones
+$('logo').innerHTML = '<ellipse cx="200" cy="74" rx="30" ry="34" fill="#F2C230" stroke="var(--edge)" stroke-width="8"/><circle cx="188" cy="66" r="5" fill="#161616"/><circle cx="212" cy="66" r="5" fill="#161616"/><ellipse cx="92" cy="128" rx="34" ry="22" transform="rotate(-35 92 128)" fill="#F2C230" stroke="var(--edge)" stroke-width="8"/><ellipse cx="308" cy="128" rx="34" ry="22" transform="rotate(35 308 128)" fill="#F2C230" stroke="var(--edge)" stroke-width="8"/><ellipse cx="96" cy="282" rx="34" ry="22" transform="rotate(35 96 282)" fill="#F2C230" stroke="var(--edge)" stroke-width="8"/><ellipse cx="304" cy="282" rx="34" ry="22" transform="rotate(-35 304 282)" fill="#F2C230" stroke="var(--edge)" stroke-width="8"/><path d="M200 326 L188 352 L212 352 Z" fill="#F2C230" stroke="var(--edge)" stroke-width="8" stroke-linejoin="round"/><circle cx="200" cy="205" r="126" fill="#161616" stroke="var(--edge)" stroke-width="6"/><polygon points="279.7,163.6 315.5,184.3 315.5,225.7 279.7,246.4 243.8,225.7 243.8,184.3" fill="#161616" stroke="var(--wp)" stroke-width="5" stroke-linejoin="round"/><polygon points="239.8,232.6 275.7,253.3 275.7,294.7 239.8,315.4 204.0,294.7 204.0,253.3" fill="#161616" stroke="var(--wp)" stroke-width="5" stroke-linejoin="round"/><polygon points="160.2,232.6 196.0,253.3 196.0,294.7 160.2,315.4 124.3,294.7 124.3,253.3" fill="#161616" stroke="var(--wp)" stroke-width="5" stroke-linejoin="round"/><polygon points="120.3,163.6 156.2,184.3 156.2,225.7 120.3,246.4 84.5,225.7 84.5,184.3" fill="#161616" stroke="var(--wp)" stroke-width="5" stroke-linejoin="round"/><polygon points="160.2,94.6 196.0,115.3 196.0,156.7 160.2,177.4 124.3,156.7 124.3,115.3" fill="#161616" stroke="var(--wp)" stroke-width="5" stroke-linejoin="round"/><polygon points="239.8,94.6 275.7,115.3 275.7,156.7 239.8,177.4 204.0,156.7 204.0,115.3" fill="#161616" stroke="var(--wp)" stroke-width="5" stroke-linejoin="round"/><polygon points="200.0,163.6 235.9,184.3 235.9,225.7 200.0,246.4 164.1,225.7 164.1,184.3" fill="var(--wp)" stroke="var(--wp)" stroke-width="5" stroke-linejoin="round"/>';
+
+// ---------- start ----------
+function start(data) {
+  const t = load('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.hl = t;
+  soundOn = load('sound') !== '0';
+  showNums = load('nums') === '1'; $('numsChk').checked = showNums;
+  const lv = +load('level'); if (lv >= 1 && lv <= 4) st.level = lv;
+  if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(Number.isFinite), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined };
+  drawTools(); rebuild(); render(); save(); schedule();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
