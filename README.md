@@ -1,4 +1,7 @@
-<p align="center"><img src="assets/logo.svg" width="160" alt="KikkōGo tortoise logo"></p>
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg?v=2">
+  <img src="assets/logo.svg?v=2" width="160" alt="KikkōGo tortoise logo">
+</picture></p>
 
 <h1 align="center">KikkōGo 亀甲碁</h1>
 <p align="center"><b>Six sides to win.</b><br>Hive's rules, Go's stones.</p>
