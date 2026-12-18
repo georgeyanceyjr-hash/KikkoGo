@@ -22,7 +22,7 @@ KikkōGo is a two-player abstract strategy game on a hexagonal grid. Like Go, yo
 
 **One tortoise rule.** All pieces must stay in one connected group at all times, even mid-move. A piece whose removal would split the tortoise can't move.
 
-**Passing.** With a legal move or placement, you cannot pass. With no legal placement or move, you pass.
+**Passing.** With a legal placement or move, you cannot pass. With no legal placement or move, you pass.
 
 **Winning & draws.** When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it's a draw. The same position for the third time is also a draw.
 
