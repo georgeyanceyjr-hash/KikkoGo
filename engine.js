@@ -151,7 +151,7 @@ function terminal(b) {
 
 // ---------------- evaluation ----------------
 const WIN = 100000;
-const P = { n2: 1.7, n3: 7.54, n4: 15.59, n5: 40.1, hot: 97.2, place: 6.98, mob: 7.68, ext: 1, lmr: 0, hist: 0, nmp: 0, lmp: 0, partial: 1, draw: 7.39, pspace: 1.05, starve: 7.89 }; // tuned overnight 17 Dec (SPSA, 6,400 games): beat the earlier weights 203-73-44. 18 Dec: partial=1 (use a half-finished deeper search) beat the 17 Dec bot 176-89
+const P = { n2: 2.38, n3: 6.69, n4: 16.8, n5: 30.73, hot: 60.74, place: 4.87, mob: 10.64, ext: 1, lmr: 0, hist: 0, nmp: 0, lmp: 0, partial: 1, draw: 12.57, pspace: 1.06, starve: -1.99 }; // 17 Dec SPSA beat the hand weights 203-73-44; 18 Dec partial=1 (use a half-finished deeper search) won 176-89; 19 Dec SPSA round 3 (372 iterations at 0.5 s a move) won 141-119 then 225-156 (+ more) over the 18 Dec bot
 const outside = new Int32Array(C); let ogen = 0;
 // Empty cells an ant could slide round from the outer edge of the hive (with every piece in place).
 function markOutside(b) {
