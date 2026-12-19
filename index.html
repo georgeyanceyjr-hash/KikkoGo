@@ -530,7 +530,7 @@ if (typeof module !== 'undefined') module.exports = { Board, think, PASS, mFrom,
 // ---------- engine (rules + bot), shared with the bot's worker ----------
 const ENGINE_SRC = document.getElementById('engineSrc').textContent;
 const { Board, think, PASS, mFrom, mTo, mPlace, mMove, ORIGIN } = new Function(ENGINE_SRC + '\nreturn { Board, think, PASS, mFrom, mTo, mPlace, mMove, ORIGIN };')();
-const LEVELS = { 1: { ms: 300, maxDepth: 1, noise: 30 }, 2: { ms: 600, maxDepth: 2, noise: 8 }, 3: { ms: 1200, noise: 2 }, 4: { ms: 8000, noise: 0 } };
+const LEVELS = { 1: { ms: 300, maxDepth: 1, noise: 30 }, 2: { ms: 600, maxDepth: 2, noise: 8 }, 3: { ms: 1200, noise: 2 }, 4: { ms: 5000, noise: 0 } };
 let worker = null, jobId = 0;
 try {
   const url = URL.createObjectURL(new Blob([ENGINE_SRC + `
