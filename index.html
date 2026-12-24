@@ -83,6 +83,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
       </select>
     </div>
     <div class="row"><button class="btn main" id="newBtn" type="button">New game</button><button class="btn" id="undoBtn" type="button">Takeback</button></div>
+    <button class="btn" id="drawBtn" type="button" hidden>Agree to draw</button>
     <div class="opts"><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="tgChk" checked> Show possible moves</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="lastChk" checked> Show last move</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label></div>
   </section>
 
@@ -153,6 +154,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   #log li{display:contents}
   @media(min-width:1021px){#movesBox{flex:1 1 0;min-height:0;display:flex;flex-direction:column}#log{flex:1 1 0;min-height:140px;max-height:none;align-content:start}}
   #log .n{color:var(--mut)}
+  #drawBtn{width:100%;flex:none;margin-top:-6px}
   #log .result span{grid-column:1/-1;font-weight:700;margin-top:6px;padding-top:7px;border-top:1px solid var(--line)}
   </style>
   <section class="card" aria-label="Reserves and moves">
@@ -180,6 +182,12 @@ dialog li{margin-bottom:8px}
     <li><b>Winning &amp; draws.</b> When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it’s a draw. The same position for the third time is a draw, and so is a player having to pass 30 turns in a row.</li>
   </ul>
   <button class="btn main" id="rulesClose" type="button" style="width:100%">Got it</button>
+</dialog>
+
+<dialog id="confirmDraw" aria-labelledby="cdTitle">
+  <h2 id="cdTitle">Agree to a draw?</h2>
+  <p style="margin:0 0 16px;color:var(--mut)">Both players agree to end the game as a draw.</p>
+  <div class="row"><button class="btn" id="cdKeep" type="button">Keep playing</button><button class="btn main" id="cdGo" type="button">Yes, draw</button></div>
 </dialog>
 
 <dialog id="confirmNew" aria-labelledby="cnTitle">
@@ -694,6 +702,7 @@ function rebuild() {
   board = new Board(); reps = new Map(); over = null; notes = []; ids = new Map(); counts = [0, 0];
   for (const m of st.hist) { record(m); board.make(m); bump(); checkEnd(true); }
   if (!over) checkEnd(true);
+  if (!over && st.mode === 'pvp' && st.agreed === st.hist.length) over = { kind: 'draw', why: 'agreed', cells: [] };
 }
 // how many turns in a row the player who just moved has had to pass
 function passRun() { const n = notes.length; let k = 0; for (let i = n - 1; i >= 0 && st.hist[i] === PASS; i -= 2) k++; return k; }
@@ -732,11 +741,11 @@ function schedule() {
     askBot(st.hist.slice(), st.level, m => { thinking = false; play(m); });
   }
 }
-function newGame() { clearTimeout(botTimer); jobId++; thinking = false; if (st.nextHuman === 0 || st.nextHuman === 1) st.human = st.nextHuman; if (st.nextMode === 'bot' || st.nextMode === 'pvp') st.mode = st.nextMode; st.hist = []; sel = null; targets = []; rebuild(); render(); save(); schedule(); }
+function newGame() { clearTimeout(botTimer); jobId++; thinking = false; if (st.nextHuman === 0 || st.nextHuman === 1) st.human = st.nextHuman; if (st.nextMode === 'bot' || st.nextMode === 'pvp') st.mode = st.nextMode; st.hist = []; st.agreed = undefined; sel = null; targets = []; rebuild(); render(); save(); schedule(); }
 function undo() {
   if (thinking || !st.hist.length) return;
   clearTimeout(botTimer);
-  st.hist.pop();
+  st.hist.pop(); st.agreed = undefined;
   if (st.mode === 'bot') while (st.hist.length && (st.hist.length % 2) !== st.human) st.hist.pop();
   sel = null; targets = []; rebuild(); render(); save(); schedule();
 }
@@ -796,7 +805,7 @@ function render() {
   let txt, dot = board.side;
   if (over) {
     if (over.kind === 'win') { txt = `${NAMES[over.winner]} wins: a ${NAMES[over.winner ^ 1]} piece is surrounded`; dot = over.winner; }
-    else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : over.why === 'passes' ? 'Draw: a player had to pass 30 turns in a row' : 'Draw: neither player can move';
+    else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : over.why === 'passes' ? 'Draw: a player had to pass 30 turns in a row' : over.why === 'agreed' ? 'Draw by agreement' : 'Draw: neither player can move';
   } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes`;
   else txt = `${NAMES[board.side]}’s turn` + (st.mode === 'bot' ? (board.side === st.human ? ' (you)' : ' (bot)') : '');
   const busy = thinking && !over;
@@ -819,11 +828,12 @@ function render() {
   }
   if (over) {
     const score = over.kind === 'win' ? (over.winner ? '0–1' : '1–0') : '½–½';
-    const why = over.kind === 'win' ? `${NAMES[over.winner]} wins` : over.why === 'both' ? 'Draw: both surrounded' : over.why === 'repeat' ? 'Draw: repetition' : over.why === 'passes' ? 'Draw: 30 passes' : 'Draw: no moves';
+    const why = over.kind === 'win' ? `${NAMES[over.winner]} wins` : over.why === 'both' ? 'Draw: both surrounded' : over.why === 'repeat' ? 'Draw: repetition' : over.why === 'passes' ? 'Draw: 30 passes' : over.why === 'agreed' ? 'Draw: agreed' : 'Draw: no moves';
     lg += `<li class="result"><span>${score}&emsp;${why}</span></li>`;
   }
   $('log').innerHTML = lg; $('log').scrollTop = 1e6;
   $('undoBtn').disabled = thinking || !st.hist.length;
+  $('drawBtn').hidden = !(st.mode === 'pvp' && !over && st.hist.length >= 2);
   // controls
   const nm = st.nextMode === 'bot' || st.nextMode === 'pvp' ? st.nextMode : st.mode;
   for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', b.dataset.v === nm);
@@ -930,6 +940,9 @@ $('numsChk').addEventListener('change', e => { showNums = e.target.checked; stor
 $('lastChk').addEventListener('change', e => { showLast = e.target.checked; store('last', showLast ? '1' : '0'); render(); });
 $('tgChk').addEventListener('change', e => { $('board').classList.toggle('notg', !e.target.checked); store('tg', e.target.checked ? '1' : '0'); });
 $('undoBtn').addEventListener('click', undo);
+$('drawBtn').addEventListener('click', () => { if (st.mode === 'pvp' && !over) $('confirmDraw').showModal(); });
+$('cdKeep').addEventListener('click', () => $('confirmDraw').close());
+$('cdGo').addEventListener('click', () => { $('confirmDraw').close(); if (st.mode !== 'pvp' || over) return; st.agreed = st.hist.length; sel = null; targets = []; rebuild(); SND.draw(); render(); save(); schedule(); });
 $('rulesBtn').addEventListener('click', () => $('rules').showModal());
 $('rulesClose').addEventListener('click', () => $('rules').close());
 
@@ -960,7 +973,7 @@ function start(data) {
   soundOn = load('sound') !== '0';
   showNums = load('nums') === '1'; $('numsChk').checked = showNums; showLast = load('last') !== '0'; $('lastChk').checked = showLast; { const t = load('tg') !== '0'; $('tgChk').checked = t; $('board').classList.toggle('notg', !t); }
   const lv = +load('level'); if (lv >= 1 && lv <= 4) st.level = lv;
-  if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(Number.isFinite), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined };
+  if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(Number.isFinite), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined, agreed: Number.isFinite(data.agreed) ? data.agreed : undefined };
   drawTools(); rebuild(); render(); save(); schedule();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
