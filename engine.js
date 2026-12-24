@@ -358,6 +358,9 @@ function search(b, depth, alpha, beta, ply, path, ext = 0, lastTo = -1, nullOk =
 
 // Best move within `ms` milliseconds (and at most maxDepth plies). history: h1 hashes of earlier positions this game.
 function think(b0, { ms = 1000, maxDepth = 20, noise = 0, history = [], drawScore = P.draw } = {}) {
+  // The first two moves don't matter (White's first piece is the only spot; every spot next to it is the same up to
+  // rotation), so play them at once without searching.
+  if (b0.ply < 2) { const L = b0.moves(); return { move: L.length ? L[0] : PASS, depth: 0, score: 0 }; }
   const b = Board.prototype.clone.call(b0); // our own copy: the search may stop part-way through a line
   rootSide = b.side; contempt = drawScore;
   let moves = b.moves(); if (!moves.length) return { move: PASS, depth: 0, score: 0 };
