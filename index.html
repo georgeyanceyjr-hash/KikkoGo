@@ -750,7 +750,9 @@ function render() {
   if (!sel && !drag && humanTurn() && board.hand[board.side] > 0) { const pl = board.placements(); if (pl.length) { sel = { type: 'place', auto: true }; targets = pl; } }
   const svg = $('board'), ref = board.pcs[0][0] ?? ORIGIN;
   const all = [...board.pcs[0], ...board.pcs[1]];
-  const pts = all.concat(targets).map(c => pos(c, ref));
+  const last = st.hist.length ? st.hist[st.hist.length - 1] : PASS;
+  const cameFrom = showLast && last !== PASS && !over && mFrom(last) >= 0 ? [mFrom(last)] : []; // keep the faded came-from marker in view
+  const pts = all.concat(targets, cameFrom).map(c => pos(c, ref));
   if (!pts.length) pts.push([0, 0]);
   let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
   const minW = S * SQ3 * 7, minH = S * 1.5 * 6;
@@ -767,7 +769,6 @@ function render() {
     const q0 = Math.floor((vx - ex) / (S * SQ3) - r / 2), q1 = Math.ceil((vx + vw + ex) / (S * SQ3) - r / 2);
     for (let q = q0; q <= q1; q++) grid += `<polygon class="grid" points="${hexPts(S * SQ3 * (q + r / 2), S * 1.5 * r, S)}"/>`;
   }
-  const last = st.hist.length ? st.hist[st.hist.length - 1] : PASS;
   const lockedSet = new Set(over?.cells || []);
   const mineTurn = humanTurn();
   let h = grid;
