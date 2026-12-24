@@ -605,7 +605,7 @@ onmessage = e => {
   worker = new Worker(url);
 } catch (e) { worker = null; }
 // Against a person the bot shouldn't wander forever: once every piece is on the board and 20 moves each have
-// gone by without a new piece or a win, it steers toward the usual repetition draw, more firmly the longer
+// gone by without a new piece or a win, it steers toward the usual repetition draw (Easy to Hard; Expert never does), more firmly the longer
 // nothing happens, unless it sees a real way to win. (Not a rule: the person can always play on.)
 function settle(hist, opts) {
   if (board.hand[0] > 0 || board.hand[1] > 0) return opts;
@@ -614,7 +614,7 @@ function settle(hist, opts) {
   return quiet < 40 ? opts : Object.assign({}, opts, { noise: 0, drawScore: -Math.min(400, 5 * (quiet - 40)) });
 }
 function askBot(hist, level, done) {
-  const id = ++jobId, opts = settle(hist, LEVELS[level]), t0 = Date.now();
+  const id = ++jobId, opts = +level === 4 ? LEVELS[level] : settle(hist, LEVELS[level]), t0 = Date.now(); // Expert always plays its best, no draw steering
   const finish = m => setTimeout(() => { if (id === jobId) done(m); }, Math.max(0, (hist.length < 2 ? 0 : 450) - (Date.now() - t0)));
   if (worker) {
     worker.onmessage = e => { if (e.data.id === id) finish(e.data.move); };
