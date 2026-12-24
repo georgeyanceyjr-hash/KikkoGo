@@ -604,17 +604,18 @@ onmessage = e => {
 };`], { type: 'text/javascript' }));
   worker = new Worker(url);
 } catch (e) { worker = null; }
-// Against a person the bot shouldn't wander forever: once every piece is on the board and 20 moves each have
-// gone by without a new piece or a win, it steers toward the usual repetition draw (Easy to Hard; Expert never does), more firmly the longer
+// Against a person the bot shouldn't wander forever: once every piece is on the board and some moves have gone
+// by without a new piece or a win (Easy 10 each, Medium 20, Hard 30; Expert never), it steers toward the usual repetition draw, more firmly the longer
 // nothing happens, unless it sees a real way to win. (Not a rule: the person can always play on.)
-function settle(hist, opts) {
+function settle(hist, opts, level) {
   if (board.hand[0] > 0 || board.hand[1] > 0) return opts;
   let last = -1; for (let i = 0; i < hist.length; i++) if (hist[i] !== PASS && mFrom(hist[i]) < 0) last = i;
   const quiet = hist.length - 1 - last;
-  return quiet < 40 ? opts : Object.assign({}, opts, { noise: 0, drawScore: -Math.min(400, 5 * (quiet - 40)) });
+  const after = { 1: 20, 2: 40, 3: 60 }[level] ?? 40; // quiet plies: Easy 10 moves each, Medium 20, Hard 30
+  return quiet < after ? opts : Object.assign({}, opts, { noise: 0, drawScore: -Math.min(400, 5 * (quiet - after)) });
 }
 function askBot(hist, level, done) {
-  const id = ++jobId, opts = +level === 4 ? LEVELS[level] : settle(hist, LEVELS[level]), t0 = Date.now(); // Expert always plays its best, no draw steering
+  const id = ++jobId, opts = +level === 4 ? LEVELS[level] : settle(hist, LEVELS[level], +level), t0 = Date.now(); // Expert always plays its best, no draw steering
   const finish = m => setTimeout(() => { if (id === jobId) done(m); }, Math.max(0, (hist.length < 2 ? 0 : 450) - (Date.now() - t0)));
   if (worker) {
     worker.onmessage = e => { if (e.data.id === id) finish(e.data.move); };
