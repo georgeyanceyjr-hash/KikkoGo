@@ -107,15 +107,13 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   .last.bl{fill:var(--blue)}.lastring.bl{stroke:var(--blue)}
   .from{fill:var(--acc);fill-opacity:.07;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:5 5;stroke-opacity:.6;pointer-events:none;animation:fromIn .45s ease-out}
   .fromdot{fill:var(--acc);opacity:.45;pointer-events:none;animation:fromIn .45s ease-out}
-  .trail{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1 8;opacity:.5;pointer-events:none;animation:trail 1.6s linear infinite}
-  .from.bl,.fromdot.bl{fill:var(--blue);stroke:var(--blue)}.trail.bl{stroke:var(--blue)}
+  .from.bl,.fromdot.bl{fill:var(--blue);stroke:var(--blue)}
   @keyframes fromIn{from{opacity:0}}
-  @keyframes trail{to{stroke-dashoffset:-18}}
   .rslot{width:30px;height:34px;display:block;animation:fromIn .45s ease-out}
   .rslot polygon{fill:var(--acc);fill-opacity:.08;stroke:var(--acc);stroke-width:1.6;stroke-dasharray:3 3;stroke-opacity:.7}
   .rslot circle{fill:var(--acc);opacity:.45}
   .rslot.bl polygon{fill:var(--blue);stroke:var(--blue)}.rslot.bl circle{fill:var(--blue)}
-  @media (prefers-reduced-motion:reduce){.from,.fromdot,.trail,.rslot{animation:none}}
+  @media (prefers-reduced-motion:reduce){.from,.fromdot,.rslot{animation:none}}
   .num{font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   .num.w{fill:#161616}.num.b{fill:var(--wp)}
   .grid{fill:none;stroke:var(--line);stroke-width:1.2;opacity:.55;pointer-events:none}
@@ -776,12 +774,10 @@ function render() {
     h += `<polygon class="${cls}" data-c="${p}" points="${hexPts(x, y, S * 0.93)}"${mine ? ` tabindex="0" role="button" aria-label="${NAMES[c]} piece ${ids.get(p)?.slice(1) ?? ''}"` : ''}/>`;
     if (showNums && ids.has(p)) h += `<text class="num ${c ? 'b' : 'w'}" x="${x}" y="${y}">${ids.get(p).slice(1)}</text>`;
   }
-  // where the last piece came from: a faded outline + dot where it stood, and a dotted trail to where it went
+  // where the last piece came from: a faded outline + dot where it stood
   if (last !== PASS && !over && mFrom(last) >= 0) {
-    const [fx, fy] = pos(mFrom(last), ref), [tx, ty] = pos(mTo(last), ref), bl = board.side === 0 ? ' bl' : '';
-    const d = Math.hypot(tx - fx, ty - fy) || 1, ux = (tx - fx) / d, uy = (ty - fy) / d, gap = showNums ? 17 : 9;
+    const [fx, fy] = pos(mFrom(last), ref), bl = board.side === 0 ? ' bl' : '';
     h += `<polygon class="from${bl}" points="${hexPts(fx, fy, S * 0.86)}"/><circle class="fromdot${bl}" cx="${fx}" cy="${fy}" r="5"/>`;
-    if (d > 2 * gap) h += `<line class="trail${bl}" x1="${fx + ux * gap}" y1="${fy + uy * gap}" x2="${tx - ux * gap}" y2="${ty - uy * gap}"/>`;
   }
   if (last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); const bl = board.side === 0 ? ' bl' : ''; h += showNums ? `<circle class="lastring${bl}" cx="${x}" cy="${y}" r="15"/>` : `<circle class="last${bl}" cx="${x}" cy="${y}" r="5"/>`; }
   for (const t of targets) { const [x, y] = pos(t, ref); h += `<polygon class="tg${board.ply === 0 ? ' first' : board.side ? ' bl' : ''}" data-t="${t}" points="${hexPts(x, y, S * 0.86)}" tabindex="0" role="button" aria-label="Move here"/>`; }
