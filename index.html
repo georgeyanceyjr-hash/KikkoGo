@@ -825,7 +825,7 @@ function render() {
   if (over) {
     if (over.kind === 'win') { txt = over.why === 'resign' ? `${NAMES[over.winner]} wins: ${NAMES[over.winner ^ 1]} resigned` : `${NAMES[over.winner]} wins: a ${NAMES[over.winner ^ 1]} piece is surrounded`; dot = over.winner; }
     else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : over.why === 'passes' ? 'Draw: a player had to pass 20 turns in a row' : over.why === 'agreed' ? 'Draw by agreement' : 'Draw: neither player can move';
-  } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes` + passWarn(board.side, passesOf(board.side) + 1);
+  } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes`;
   else txt = `${NAMES[board.side]}’s turn` + (st.mode === 'bot' ? (board.side === st.human ? ' (you)' : ' (bot)') : '') + passWarn(board.side ^ 1, passesOf(board.side ^ 1));
   const busy = thinking && !over;
   $('status').classList.toggle('think', busy);
