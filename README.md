@@ -37,7 +37,8 @@ The bot lives in [`engine.js`](engine.js), plain JavaScript with no dependencies
 - Alpha-beta search with iterative deepening, a transposition table and killer moves
 - An extra ply of search when one of your own pieces is about to be closed in
 - Articulation points (Tarjan) to find which pieces can move without splitting the group
-- Evaluation weights tuned by SPSA over thousands of self-play games
+- A small neural network judges positions: each piece is described by its six neighbours, and the network was trained on ~100,000 positions scored by 1-second searches (it beat the earlier hand-tuned evaluation 190–86)
+- Search settings tuned by SPSA over thousands of self-play games
 
 ```js
 const { Board, think } = require('./engine.js');
@@ -48,7 +49,7 @@ b.make(move);
 
 ## Is it balanced?
 
-KikkōGo is new, so nobody knows yet. In thousands of bot-vs-bot games, White (who moves first) wins about 63–65% of decisive games, and only about 10% of games are drawn. Human play may well differ. If you find a strong line for either side, please open an issue.
+KikkōGo is new, so nobody knows yet. In thousands of bot-vs-bot games, White (who moves first) wins about 65% of decisive games; with the current bot about 20% of games are drawn, almost all by a piece of each colour being surrounded on the same move. Human play may well differ. If you find a strong line for either side, please open an issue.
 
 ## Notation
 
