@@ -83,6 +83,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
       </select>
     </div>
     <div class="row"><button class="btn main" id="newBtn" type="button">New game</button><button class="btn" id="undoBtn" type="button">Takeback</button></div>
+    <div class="opts"><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="tgChk" checked> Show possible moves</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="lastChk" checked> Show last move</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label></div>
   </section>
 
   <style>
@@ -100,6 +101,8 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   @keyframes pulse{from{stroke-opacity:1}to{stroke-opacity:.35}}
   .tg{fill:var(--acc);fill-opacity:.18;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:6 5;cursor:pointer}
   .tg:hover{fill-opacity:.45}
+  #board.notg .tg:not(.first){fill-opacity:0;stroke-opacity:0}#board.notg .tg:not(.first):hover{fill-opacity:.14}
+  .opts{display:flex;flex-direction:column;gap:2px;margin-top:-4px}
   .tg.bl{fill:var(--blue);stroke:var(--blue)}
   .tg.first{fill:var(--green);stroke:var(--green);stroke-width:6;stroke-dasharray:none;animation:pulse 1s ease-in-out infinite alternate}
   .last{fill:var(--acc);pointer-events:none}
@@ -154,7 +157,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   <section class="card" aria-label="Reserves and moves">
     <div class="res" id="res0"></div>
     <div class="res" id="res1"></div>
-    <div id="movesBox"><h2>Moves</h2><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="lastChk" checked> Show last move</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label><ol id="log"></ol></div>
+    <div id="movesBox"><h2>Moves</h2><ol id="log"></ol></div>
   </section>
 </main>
 
@@ -919,6 +922,7 @@ $('level').addEventListener('change', e => { st.level = +e.target.value; store('
 $('newBtn').addEventListener('click', () => askNew(() => {}));
 $('numsChk').addEventListener('change', e => { showNums = e.target.checked; store('nums', showNums ? '1' : '0'); render(); });
 $('lastChk').addEventListener('change', e => { showLast = e.target.checked; store('last', showLast ? '1' : '0'); render(); });
+$('tgChk').addEventListener('change', e => { $('board').classList.toggle('notg', !e.target.checked); store('tg', e.target.checked ? '1' : '0'); });
 $('undoBtn').addEventListener('click', undo);
 $('rulesBtn').addEventListener('click', () => $('rules').showModal());
 $('rulesClose').addEventListener('click', () => $('rules').close());
@@ -948,7 +952,7 @@ $('logo').innerHTML = '<ellipse cx="200" cy="74" rx="30" ry="34" fill="#F2C230" 
 function start(data) {
   const t = load('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.hl = t;
   soundOn = load('sound') !== '0';
-  showNums = load('nums') === '1'; $('numsChk').checked = showNums; showLast = load('last') !== '0'; $('lastChk').checked = showLast;
+  showNums = load('nums') === '1'; $('numsChk').checked = showNums; showLast = load('last') !== '0'; $('lastChk').checked = showLast; { const t = load('tg') !== '0'; $('tgChk').checked = t; $('board').classList.toggle('notg', !t); }
   const lv = +load('level'); if (lv >= 1 && lv <= 4) st.level = lv;
   if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(Number.isFinite), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined };
   drawTools(); rebuild(); render(); save(); schedule();
