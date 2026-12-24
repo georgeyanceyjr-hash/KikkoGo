@@ -148,12 +148,13 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   #ghost.b{background:var(--blue)}#ghost.w::after{background:var(--wp)}#ghost.b::after{background:var(--bp)}
   #log{margin:0;padding:0;list-style:none;max-height:260px;overflow:auto;font-size:14px;display:grid;grid-template-columns:2.2em 1fr 1fr;gap:2px 8px}
   #log li{display:contents}
+  @media(min-width:1021px){#movesBox{flex:1 1 0;min-height:0;display:flex;flex-direction:column}#log{flex:1 1 0;min-height:140px;max-height:none;align-content:start}}
   #log .n{color:var(--mut)}
   </style>
   <section class="card" aria-label="Reserves and moves">
     <div class="res" id="res0"></div>
     <div class="res" id="res1"></div>
-    <div><h2>Moves</h2><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="lastChk" checked> Show last move</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label><ol id="log"></ol></div>
+    <div id="movesBox"><h2>Moves</h2><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="lastChk" checked> Show last move</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label><ol id="log"></ol></div>
   </section>
 </main>
 
