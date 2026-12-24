@@ -4,7 +4,7 @@
 </picture></p>
 
 <h1 align="center">KikkōGo 亀甲碁</h1>
-<p align="center"><b>Six sides to win.</b><br>Hive's rules, Go's stones.</p>
+<p align="center"><b>Hive's rules, Go's stones.</b></p>
 
 <p align="center"><a href="https://georgeyanceyjr-hash.github.io/KikkoGo/"><b>▶ Play in your browser</b></a></p>
 

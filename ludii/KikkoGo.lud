@@ -1,4 +1,4 @@
-// KikkōGo (亀甲碁): six sides to win. 28 identical hexagons; every piece moves like a Hive ant.
+// KikkōGo (亀甲碁): Hive's rules, Go's stones. 28 identical hexagons; every piece moves like a Hive ant.
 
 (define "OnBoard" (sites Occupied by:#1 container:"Board"))
 
