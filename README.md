@@ -24,7 +24,7 @@ KikkōGo is a two-player abstract strategy game on a hexagonal grid. Like Go, yo
 
 **Passing.** With a legal placement or move, you cannot pass. With no legal placement or move, you pass.
 
-**Winning & draws.** When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it's a draw. The same position for the third time is also a draw, and so is a player having to pass 30 turns in a row.
+**Winning & draws.** When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it's a draw. The same position for the third time is a draw, and so is a player having to pass 30 turns in a row.
 
 ## Playing
 
