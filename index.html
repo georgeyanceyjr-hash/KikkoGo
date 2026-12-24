@@ -719,6 +719,10 @@ function rebuild() {
   if (!over && st.mode === 'pvp' && st.resigned && st.resigned.at === st.hist.length) over = { kind: 'win', winner: st.resigned.by ^ 1, why: 'resign', cells: [] };
 }
 // how many turns in a row the player who just moved has had to pass
+// How many turns in a row player c has passed (counting back from their latest turn).
+function passesOf(c) { const h = st.hist; let k = 0; for (let i = h.length - 1; i >= 0; i--) if (i % 2 === c) { if (h[i] === PASS) k++; else break; } return k; }
+// The warning shown near the 20-pass draw: 3, 2, 1 passes to go.
+function passWarn(c, n) { const left = 20 - n; return left >= 1 && left <= 3 ? ` · draw if ${NAMES[c]} passes ${left === 1 ? 'once more' : left + ' more times'}` : ''; }
 function passRun() { const n = notes.length; let k = 0; for (let i = n - 1; i >= 0 && st.hist[i] === PASS; i -= 2) k++; return k; }
 function bump() { const k = board.key(); reps.set(k, (reps.get(k) || 0) + 1); return reps.get(k); }
 function checkEnd(quiet) {
@@ -821,8 +825,8 @@ function render() {
   if (over) {
     if (over.kind === 'win') { txt = over.why === 'resign' ? `${NAMES[over.winner]} wins: ${NAMES[over.winner ^ 1]} resigned` : `${NAMES[over.winner]} wins: a ${NAMES[over.winner ^ 1]} piece is surrounded`; dot = over.winner; }
     else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : over.why === 'passes' ? 'Draw: a player had to pass 20 turns in a row' : over.why === 'agreed' ? 'Draw by agreement' : 'Draw: neither player can move';
-  } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes`;
-  else txt = `${NAMES[board.side]}’s turn` + (st.mode === 'bot' ? (board.side === st.human ? ' (you)' : ' (bot)') : '');
+  } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes` + passWarn(board.side, passesOf(board.side) + 1);
+  else txt = `${NAMES[board.side]}’s turn` + (st.mode === 'bot' ? (board.side === st.human ? ' (you)' : ' (bot)') : '') + passWarn(board.side ^ 1, passesOf(board.side ^ 1));
   const busy = thinking && !over;
   $('status').classList.toggle('think', busy);
   if (busy) $('stext').innerHTML = `${NAMES[board.side]} (bot) is thinking<span class="ell"></span>`; else $('stext').textContent = txt;
