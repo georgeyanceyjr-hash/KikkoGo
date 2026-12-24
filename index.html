@@ -60,6 +60,7 @@ main{display:grid;grid-template-columns:260px minmax(0,1fr) 270px;gap:16px;paddi
 .lab{font-size:13px;color:var(--mut);margin-bottom:6px}
 .seg{display:flex;border:1px solid var(--line);border-radius:22px;padding:3px;background:var(--bg)}
 .seg button{flex:1;min-height:40px;border:0;border-radius:19px;background:none;cursor:pointer;font-size:15px}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
 .seg button[aria-pressed=true]{background:var(--acc);color:#161616;font-weight:700}
 #sideSeg button[data-v="1"][aria-pressed=true],#modeSeg button[data-v="pvp"][aria-pressed=true]{background:var(--blue);color:#161616}
 select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
@@ -851,6 +852,9 @@ function render() {
   for (const b of $('sideSeg').children) b.setAttribute('aria-pressed', +b.dataset.v === nh);
   $('sideNote').textContent = '';
   $('botOpts').style.display = nm === 'bot' ? '' : 'none';
+  // while a game is under way, who's playing can't change (start a new game first)
+  const live = !over && st.hist.length > (st.mode === 'bot' && st.human === 1 ? 1 : 0); // the bot's instant first move doesn't count
+  for (const b of [...$('modeSeg').children, ...$('sideSeg').children]) b.disabled = live;
   $('level').value = st.level;
 }
 
@@ -944,7 +948,7 @@ $('confirmNew').addEventListener('close', () => { pendingNew = null; });
 // Switching to Friend takes over at once (the bot just stops). Switching to Bot waits for the next new game,
 // unless no game is under way, so the bot never jumps into a game two people are playing.
 $('modeSeg').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
   const v = b.dataset.v;
   if (v === 'pvp' || !st.hist.length || over) {
     st.mode = v; st.nextMode = undefined; clearTimeout(botTimer); jobId++; thinking = false;
@@ -952,7 +956,7 @@ $('modeSeg').addEventListener('click', e => {
   } else { st.nextMode = v; save(); render(); }
 });
 // Your colour applies from the next new game, so switching it never interrupts or starts a game.
-$('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.nextHuman = +b.dataset.v; save(); render(); } });
+$('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; st.human = +b.dataset.v; st.nextHuman = undefined; clearTimeout(botTimer); jobId++; thinking = false; sel = null; targets = []; rebuild(); render(); save(); schedule(); });
 $('level').addEventListener('change', e => { st.level = +e.target.value; store('level', st.level); save(); render(); });
 $('newBtn').addEventListener('click', () => askNew(() => {}));
 $('numsChk').addEventListener('change', e => { showNums = e.target.checked; store('nums', showNums ? '1' : '0'); render(); });
