@@ -153,7 +153,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   <section class="card" aria-label="Reserves and moves">
     <div class="res" id="res0"></div>
     <div class="res" id="res1"></div>
-    <div><h2>Moves</h2><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label><ol id="log"></ol></div>
+    <div><h2>Moves</h2><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="lastChk" checked> Show last move</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label><ol id="log"></ol></div>
   </section>
 </main>
 
@@ -656,7 +656,7 @@ const SND = {
 const $ = id => document.getElementById(id);
 const NAMES = ['White', 'Black'];
 let st = { hist: [], mode: 'bot', human: 0, level: 2 };
-let notes = [], ids = new Map(), counts = [0, 0], showNums = false;
+let notes = [], ids = new Map(), counts = [0, 0], showNums = false, showLast = true;
 let board, reps, over = null, sel = null, targets = [], botTimer = null, thinking = false;
 
 function store(k, v) { try { localStorage.setItem('hexlock-' + k, v); } catch (e) { } }
@@ -775,11 +775,11 @@ function render() {
     if (showNums && ids.has(p)) h += `<text class="num ${c ? 'b' : 'w'}" x="${x}" y="${y}">${ids.get(p).slice(1)}</text>`;
   }
   // where the last piece came from: a faded outline + dot where it stood
-  if (last !== PASS && !over && mFrom(last) >= 0) {
+  if (showLast && last !== PASS && !over && mFrom(last) >= 0) {
     const [fx, fy] = pos(mFrom(last), ref), bl = board.side === 0 ? ' bl' : '';
     h += `<polygon class="from${bl}" points="${hexPts(fx, fy, S * 0.86)}"/><circle class="fromdot${bl}" cx="${fx}" cy="${fy}" r="5"/>`;
   }
-  if (last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); const bl = board.side === 0 ? ' bl' : ''; h += showNums ? `<circle class="lastring${bl}" cx="${x}" cy="${y}" r="15"/>` : `<circle class="last${bl}" cx="${x}" cy="${y}" r="5"/>`; }
+  if (showLast && last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); const bl = board.side === 0 ? ' bl' : ''; h += showNums ? `<circle class="lastring${bl}" cx="${x}" cy="${y}" r="15"/>` : `<circle class="last${bl}" cx="${x}" cy="${y}" r="5"/>`; }
   for (const t of targets) { const [x, y] = pos(t, ref); h += `<polygon class="tg${board.ply === 0 ? ' first' : board.side ? ' bl' : ''}" data-t="${t}" points="${hexPts(x, y, S * 0.86)}" tabindex="0" role="button" aria-label="Move here"/>`; }
   svg.innerHTML = h;
   // status
@@ -796,7 +796,7 @@ function render() {
   $('sdot').style.boxShadow = `0 0 0 2px ${dot ? 'var(--bpe)' : '#161616'}`;
   $('thinking').textContent = thinking ? 'Bot is thinking…' : '';
   // reserves: if the last move was a placement, leave a faded slot (with the last-move dot) where that piece came from
-  const placedFrom = last !== PASS && !over && mFrom(last) < 0 ? board.side ^ 1 : -1;
+  const placedFrom = showLast && last !== PASS && !over && mFrom(last) < 0 ? board.side ^ 1 : -1;
   for (let c = 0; c < 2; c++) {
     const canPlace = mineTurn && board.side === c && board.placements().length > 0;
     $('res' + c).innerHTML = `<div class="rhead"><b>${NAMES[c]}${st.mode === 'bot' ? (c === st.human ? ' (you)' : ' (bot)') : ''}</b><span>${board.hand[c]} in reserve</span></div>
@@ -912,6 +912,7 @@ $('sideSeg').addEventListener('click', e => { const b = e.target.closest('button
 $('level').addEventListener('change', e => { st.level = +e.target.value; store('level', st.level); save(); render(); });
 $('newBtn').addEventListener('click', () => askNew(() => {}));
 $('numsChk').addEventListener('change', e => { showNums = e.target.checked; store('nums', showNums ? '1' : '0'); render(); });
+$('lastChk').addEventListener('change', e => { showLast = e.target.checked; store('last', showLast ? '1' : '0'); render(); });
 $('undoBtn').addEventListener('click', undo);
 $('rulesBtn').addEventListener('click', () => $('rules').showModal());
 $('rulesClose').addEventListener('click', () => $('rules').close());
@@ -941,7 +942,7 @@ $('logo').innerHTML = '<ellipse cx="200" cy="74" rx="30" ry="34" fill="#F2C230" 
 function start(data) {
   const t = load('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.hl = t;
   soundOn = load('sound') !== '0';
-  showNums = load('nums') === '1'; $('numsChk').checked = showNums;
+  showNums = load('nums') === '1'; $('numsChk').checked = showNums; showLast = load('last') !== '0'; $('lastChk').checked = showLast;
   const lv = +load('level'); if (lv >= 1 && lv <= 4) st.level = lv;
   if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(Number.isFinite), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined };
   drawTools(); rebuild(); render(); save(); schedule();
