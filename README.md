@@ -3,7 +3,10 @@
   <img src="assets/logo.svg?v=3" width="160" alt="KikkōGo tortoise logo">
 </picture></p>
 
-<h1 align="center">KikkōGo 亀甲碁</h1>
+<h1 align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/wordmark-dark.svg">
+  <img src="assets/wordmark.svg" width="380" alt="KikkōGo">
+</picture><br>亀甲碁</h1>
 <p align="center"><b>Hive's rules, Go's stones.</b></p>
 
 <p align="center"><a href="https://georgeyanceyjr-hash.github.io/KikkoGo/"><b>▶ Play in your browser</b></a></p>
