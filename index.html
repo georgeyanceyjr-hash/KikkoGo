@@ -13,7 +13,7 @@
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <meta name="claude:search" content="KikkōGo (also spelled KikkoGo) is a two-player abstract strategy game played with black and white hexagon tiles, in the spirit of Hive. Every piece moves like a Hive ant; surround any enemy piece on all six sides to win. Play against a bot at four strengths or pass and play against a friend, with sound effects and a dark mode.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Noto+Serif+JP:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Unbounded:wght@700&family=Noto+Serif+JP:wght@600&display=swap">
 <style>
 :root{--slot:#A8780A;color-scheme:light;--bg:#E9E3D3;--panel:#F6F2E7;--ink:#161616;--mut:#5A564C;--line:#D3CBB6;--bp:#161616;--bpe:#161616;--board:#EFEADD;--red:#C2361B;--green:#1F8A4C;--edge:#161616;--acc:#A8780A;--wp:#F7F4EB;--blue:#3D7DEA}
 @media (prefers-color-scheme:dark){:root:not([data-hl=light]):not([data-theme=light]){color-scheme:dark;--bg:#121211;--panel:#1C1B19;--ink:#EFEADC;--mut:#A9A394;--line:#34322D;--bp:#0A0A0A;--bpe:#8C8678;--board:#171615;--red:#FF6A4D;--green:#4CD584;--edge:#8C8678;--acc:#A8780A;--wp:#F7F4EB;--blue:#3D7DEA;--slot:#A8780A}}
@@ -32,6 +32,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 .brand{display:flex;align-items:center;gap:14px}
 .brand svg{width:76px;height:76px;flex:none}
 .brand h1{margin:0;font-size:32px;line-height:1.05;font-weight:700;letter-spacing:-.5px}
+.brand .wm{font-family:'Unbounded','Space Grotesk',sans-serif;font-size:27px;letter-spacing:0}.brand .mac{color:var(--acc)}
 .brand p{margin:2px 0 0;color:var(--mut);font-size:14px}
 .brand p.tag{margin-top:1px;font-size:12.5px;opacity:.8}
 .kanji{font-family:'Noto Serif JP',serif;font-size:18px;font-weight:600;color:var(--mut);letter-spacing:3px;margin-left:6px;vertical-align:middle}
@@ -43,7 +44,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 <header>
   <div class="brand">
     <svg viewBox="0 0 400 400" aria-hidden="true" id="logo"></svg>
-    <div><h1>KikkōGo <span class="kanji" lang="ja">亀甲碁</span></h1><p>Six sides to win</p><p class="tag">Hive’s rules, Go’s stones</p></div>
+    <div><h1><span class="wm">Kikk<span class="mac">ō</span>Go</span> <span class="kanji" lang="ja">亀甲碁</span></h1><p>Six sides to win</p><p class="tag">Hive’s rules, Go’s stones</p></div>
   </div>
   <div class="tools">
     <button class="tb" id="rulesBtn" type="button">Rules</button>
@@ -55,7 +56,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 <style>
 main{display:grid;grid-template-columns:260px minmax(0,1fr) 270px;gap:16px;padding:16px clamp(16px,3vw,32px) 32px;max-width:1440px;margin:0 auto}
 @media(max-width:1020px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#boardWrap{grid-column:1/-1;order:-1}}
-@media(max-width:620px){main{grid-template-columns:minmax(0,1fr);padding:10px 10px 32px;gap:12px}#setup{order:2}#boardWrap{min-height:0}#board{flex:none;height:min(52vh,460px);min-height:260px}#boardWrap .res{padding:8px 12px;gap:4px;background:var(--panel)}#boardWrap #res0{border-bottom:1px solid var(--line)}#boardWrap #res1{border-top:1px solid var(--line)}#boardWrap .stack{gap:3px;min-height:25px}#boardWrap .rp,#boardWrap .rslot{width:21px;height:24px;padding:1.5px}#boardWrap .rhead b,#boardWrap .rhead span{font-size:13px}#setup .opts{gap:0;margin-top:-6px}#setup .opts .sw{min-height:34px!important}#thinking{bottom:auto;top:60px}header{padding:8px 10px;gap:8px}.brand svg{width:48px;height:48px}.brand h1{font-size:24px}.brand p{font-size:13px}.brand p.tag{font-size:11.5px}.kanji{font-size:14px}.tools{gap:6px}.tools .tb{min-height:36px;padding:0 12px;font-size:14px}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr);padding:10px 10px 32px;gap:12px}#setup{order:2}#boardWrap{min-height:0}#board{flex:none;height:min(52vh,460px);min-height:260px}#boardWrap .res{padding:8px 12px;gap:4px;background:var(--panel)}#boardWrap #res0{border-bottom:1px solid var(--line)}#boardWrap #res1{border-top:1px solid var(--line)}#boardWrap .stack{gap:3px;min-height:25px}#boardWrap .rp,#boardWrap .rslot{width:21px;height:24px;padding:1.5px}#boardWrap .rhead b,#boardWrap .rhead span{font-size:13px}#setup .opts{gap:0;margin-top:-6px}#setup .opts .sw{min-height:34px!important}#thinking{bottom:auto;top:60px}header{padding:8px 10px;gap:8px}.brand svg{width:48px;height:48px}.brand h1{font-size:24px}.brand .wm{font-size:20px}.brand p{font-size:13px}.brand p.tag{font-size:11.5px}.kanji{font-size:14px}.tools{gap:6px}.tools .tb{min-height:36px;padding:0 12px;font-size:14px}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .card h2{margin:0;font-size:15px;font-weight:700}
 .lab{font-size:13px;color:var(--mut);margin-bottom:6px}
