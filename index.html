@@ -72,7 +72,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
 <main>
   <section class="card" id="setup" aria-label="Game setup">
     <div><div class="lab">Opponent</div>
-      <div class="seg" id="modeSeg"><button type="button" data-v="bot">Bot</button><button type="button" data-v="pvp">Friend</button></div></div>
+      <div class="seg" id="modeSeg"><button type="button" data-v="bot">Bot</button><button type="button" data-v="pvp">Friend</button></div><p id="modeNote" style="margin:6px 0 0;font-size:13px;color:var(--mut)" aria-live="polite"></p></div>
     <div id="botOpts">
       <div class="lab">You play</div>
       <div class="seg" id="sideSeg"><button type="button" data-v="0">White</button><button type="button" data-v="1">Black</button></div>
@@ -847,6 +847,7 @@ function render() {
   const nh = st.nextHuman === 0 || st.nextHuman === 1 ? st.nextHuman : st.human;
   for (const b of $('sideSeg').children) b.setAttribute('aria-pressed', +b.dataset.v === nh);
   $('sideNote').textContent = '';
+  $('modeNote').textContent = st.nextMode === 'bot' && st.mode === 'pvp' ? 'The bot joins from your next new game.' : '';
   $('botOpts').style.display = nm === 'bot' ? '' : 'none';
   $('level').value = st.level;
 }
@@ -938,7 +939,16 @@ $('cnGo').addEventListener('click', () => { $('confirmNew').close(); const f = p
 $('cnKeep').addEventListener('click', () => { pendingNew = null; $('confirmNew').close(); });
 $('confirmNew').addEventListener('close', () => { pendingNew = null; });
 // Settings above the buttons take effect from the next new game; only New game starts one.
-$('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.nextMode = b.dataset.v; save(); render(); } });
+// Switching to Friend takes over at once (the bot just stops). Switching to Bot waits for the next new game,
+// unless no game is under way, so the bot never jumps into a game two people are playing.
+$('modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const v = b.dataset.v;
+  if (v === 'pvp' || !st.hist.length || over) {
+    st.mode = v; st.nextMode = undefined; clearTimeout(botTimer); jobId++; thinking = false;
+    sel = null; targets = []; rebuild(); render(); save(); schedule();
+  } else { st.nextMode = v; save(); render(); }
+});
 // Your colour applies from the next new game, so switching it never interrupts or starts a game.
 $('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.nextHuman = +b.dataset.v; save(); render(); } });
 $('level').addEventListener('change', e => { st.level = +e.target.value; store('level', st.level); save(); render(); });
