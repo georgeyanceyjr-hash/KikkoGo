@@ -172,7 +172,7 @@ dialog li{margin-bottom:8px}
     <li><b>Movement.</b> A piece slides any number of spaces around the outside of the group, as long as it can physically fit through each gap.</li>
     <li><b>One tortoise rule.</b> All pieces must stay in one connected group at all times, even mid-move. A piece whose removal would split the tortoise can't move.</li>
     <li><b>Passing.</b> With a legal placement or move, you cannot pass. With no legal placement or move, you pass.</li>
-    <li><b>Winning &amp; draws.</b> When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it’s a draw. The same position for the third time is also a draw.</li>
+    <li><b>Winning &amp; draws.</b> When a piece is surrounded on all six sides, by pieces of either colour, the player of that colour loses at once. If a piece of each colour is surrounded on the same move, it’s a draw. The same position for the third time is also a draw, and so is a player having to pass 30 turns in a row.</li>
   </ul>
   <button class="btn main" id="rulesClose" type="button" style="width:100%">Got it</button>
 </dialog>
@@ -690,12 +690,15 @@ function rebuild() {
   for (const m of st.hist) { record(m); board.make(m); bump(); checkEnd(true); }
   if (!over) checkEnd(true);
 }
+// how many turns in a row the player who just moved has had to pass
+function passRun() { const n = notes.length; let k = 0; for (let i = n - 1; i >= 0 && st.hist[i] === PASS; i -= 2) k++; return k; }
 function bump() { const k = board.key(); reps.set(k, (reps.get(k) || 0) + 1); return reps.get(k); }
 function checkEnd(quiet) {
   const L = board.locked();
   if (L[0].length || L[1].length) {
     over = L[0].length && L[1].length ? { kind: 'draw', why: 'both', cells: [...L[0], ...L[1]] } : { kind: 'win', winner: L[0].length ? 1 : 0, cells: [...L[0], ...L[1]] };
   } else if ((reps.get(board.key()) || 0) >= 3) over = { kind: 'draw', why: 'repeat', cells: [] };
+  else if (passRun() >= 30) over = { kind: 'draw', why: 'passes', cells: [] };
   else {
     const n = st.hist.length;
     if (n >= 2 && st.hist[n - 1] === PASS && st.hist[n - 2] === PASS) over = { kind: 'draw', why: 'stuck', cells: [] };
@@ -787,7 +790,7 @@ function render() {
   let txt, dot = board.side;
   if (over) {
     if (over.kind === 'win') { txt = `${NAMES[over.winner]} wins: a ${NAMES[over.winner ^ 1]} piece is surrounded`; dot = over.winner; }
-    else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : 'Draw: neither player can move';
+    else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : over.why === 'passes' ? 'Draw: a player had to pass 30 turns in a row' : 'Draw: neither player can move';
   } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes`;
   else txt = `${NAMES[board.side]}’s turn` + (st.mode === 'bot' ? (board.side === st.human ? ' (you)' : ' (bot)') : '');
   const busy = thinking && !over;
