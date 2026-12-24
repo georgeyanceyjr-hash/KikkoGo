@@ -107,8 +107,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   .tg.bl{fill:var(--blue);stroke:var(--blue)}
   .tg.first{fill:var(--green);stroke:var(--green);stroke-width:6;stroke-dasharray:none;animation:pulse 1s ease-in-out infinite alternate}
   .last{fill:var(--acc);pointer-events:none}
-  .lastring{fill:none;stroke:var(--acc);stroke-width:3.5;pointer-events:none}
-  .last.bl{fill:var(--blue)}.lastring.bl{stroke:var(--blue)}
+  .last.bl{fill:var(--blue)}
   .from{fill:var(--acc);fill-opacity:.07;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:5 5;stroke-opacity:.6;pointer-events:none;animation:fromIn .45s ease-out}
   .fromdot{fill:var(--acc);opacity:.45;pointer-events:none;animation:fromIn .45s ease-out}
   .from.bl,.fromdot.bl{fill:var(--blue);stroke:var(--blue)}
@@ -120,6 +119,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   @media (prefers-reduced-motion:reduce){.from,.fromdot,.rslot{animation:none}}
   .num{font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   .num.w{fill:#161616}.num.b{fill:var(--wp)}
+  .num.lastnum{fill:var(--acc);paint-order:stroke;stroke:#161616;stroke-width:3px;stroke-linejoin:round}.num.lastnum.bl{fill:var(--blue)}
   .grid{fill:none;stroke:var(--line);stroke-width:1.2;opacity:.55;pointer-events:none}
   .ghost{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:4 6}
   #thinking{display:none}
@@ -772,6 +772,7 @@ function render() {
   const svg = $('board'), ref = board.pcs[0][0] ?? ORIGIN;
   const all = [...board.pcs[0], ...board.pcs[1]];
   const last = st.hist.length ? st.hist[st.hist.length - 1] : PASS;
+  const lastTo = showLast && last !== PASS && !over ? mTo(last) : -1;
   const cameFrom = showLast && last !== PASS && !over && mFrom(last) >= 0 ? [mFrom(last)] : []; // keep the faded came-from marker in view
   const pts = all.concat(targets, cameFrom).map(c => pos(c, ref));
   if (!pts.length) pts.push([0, 0]);
@@ -798,14 +799,14 @@ function render() {
     const [x, y] = pos(p, ref), mine = mineTurn && c === board.side && board.ply >= 2;
     const cls = ['pc', c ? 'b' : 'w', mine ? 'mine' : '', sel?.type === 'piece' && sel.c === p ? 'sel' : '', lockedSet.has(p) ? 'lock' : ''].join(' ');
     h += `<polygon class="${cls}" data-c="${p}" points="${hexPts(x, y, S * 0.93)}"${mine ? ` tabindex="0" role="button" aria-label="${NAMES[c]} piece ${ids.get(p)?.slice(1) ?? ''}"` : ''}/>`;
-    if (showNums && ids.has(p)) h += `<text class="num ${c ? 'b' : 'w'}" x="${x}" y="${y}">${ids.get(p).slice(1)}</text>`;
+    if (showNums && ids.has(p)) h += `<text class="num ${c ? 'b' : 'w'}${p === lastTo ? ' lastnum' + (board.side === 0 ? ' bl' : '') : ''}" x="${x}" y="${y}">${ids.get(p).slice(1)}</text>`;
   }
   // where the last piece came from: a faded outline + dot where it stood
   if (showLast && last !== PASS && !over && mFrom(last) >= 0) {
     const [fx, fy] = pos(mFrom(last), ref), bl = board.side === 0 ? ' bl' : '';
     h += `<polygon class="from${bl}" points="${hexPts(fx, fy, S * 0.86)}"/><circle class="fromdot${bl}" cx="${fx}" cy="${fy}" r="5"/>`;
   }
-  if (showLast && last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); const bl = board.side === 0 ? ' bl' : ''; h += showNums ? `<circle class="lastring${bl}" cx="${x}" cy="${y}" r="15"/>` : `<circle class="last${bl}" cx="${x}" cy="${y}" r="5"/>`; }
+  if (showLast && last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); const bl = board.side === 0 ? ' bl' : ''; if (!showNums) h += `<circle class="last${bl}" cx="${x}" cy="${y}" r="5"/>`; }
   for (const t of targets) { const [x, y] = pos(t, ref); h += `<polygon class="tg${board.ply === 0 ? ' first' : board.side ? ' bl' : ''}" data-t="${t}" points="${hexPts(x, y, S * 0.86)}" tabindex="0" role="button" aria-label="Move here"/>`; }
   svg.innerHTML = h;
   // status
