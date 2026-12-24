@@ -72,7 +72,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
 <main>
   <section class="card" id="setup" aria-label="Game setup">
     <div><div class="lab">Opponent</div>
-      <div class="seg" id="modeSeg"><button type="button" data-v="bot">Bot</button><button type="button" data-v="pvp">Friend</button></div><p id="modeNote" style="margin:6px 0 0;font-size:13px;color:var(--mut)" aria-live="polite"></p></div>
+      <div class="seg" id="modeSeg"><button type="button" data-v="bot">Bot</button><button type="button" data-v="pvp">Friend</button></div></div>
     <div id="botOpts">
       <div class="lab">You play</div>
       <div class="seg" id="sideSeg"><button type="button" data-v="0">White</button><button type="button" data-v="1">Black</button></div>
@@ -848,7 +848,6 @@ function render() {
   const nh = st.nextHuman === 0 || st.nextHuman === 1 ? st.nextHuman : st.human;
   for (const b of $('sideSeg').children) b.setAttribute('aria-pressed', +b.dataset.v === nh);
   $('sideNote').textContent = '';
-  $('modeNote').textContent = st.nextMode === 'bot' && st.mode === 'pvp' ? 'The bot joins from your next new game.' : '';
   $('botOpts').style.display = nm === 'bot' ? '' : 'none';
   $('level').value = st.level;
 }
