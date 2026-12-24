@@ -43,13 +43,6 @@ The bot lives in [`engine.js`](engine.js), plain JavaScript with no dependencies
 - A small neural network judges positions: each piece is described by its six neighbours, and the network was trained on ~100,000 positions scored by 1-second searches (it beat the earlier hand-tuned evaluation 190–86), then retrained on ~5,700 games it played against itself
 - Search settings tuned by SPSA over thousands of self-play games
 
-```js
-const { Board, think } = require('./engine.js');
-const b = new Board();
-const { move } = think(b, { ms: 1000 });
-b.make(move);
-```
-
 ## Is it balanced?
 
 KikkōGo is new, so nobody knows yet. In thousands of bot-vs-bot games, White (who moves first) wins about 65% of decisive games; with the current bot about 20% of games are drawn, almost all by a piece of each colour being surrounded on the same move. Human play may well differ. If you find a strong line for either side, please open an issue.
@@ -57,6 +50,17 @@ KikkōGo is new, so nobody knows yet. In thousands of bot-vs-bot games, White (w
 ## Notation
 
 Pieces are numbered in the order each player places them (W1–W14, B1–B14). Moves use Hive-style notation: `W3 B1-` places or moves W3 to the right of B1. The other directions are `/B1` `B1/` `-B1` `\B1` `B1\`.
+
+## For developers
+
+To use the bot in your own code (Node.js):
+
+```js
+const { Board, think } = require('./engine.js');
+const b = new Board();
+const { move } = think(b, { ms: 1000 });
+b.make(move);
+```
 
 ## License
 
