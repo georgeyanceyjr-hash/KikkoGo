@@ -605,13 +605,13 @@ onmessage = e => {
   worker = new Worker(url);
 } catch (e) { worker = null; }
 // Against a person the bot shouldn't wander forever: once every piece is on the board and some moves have gone
-// by without a new piece or a win (Easy 10 each, Medium 20, Hard 30; Expert never), it steers toward the usual repetition draw, more firmly the longer
+// by without a new piece or a win (Easy 10 turns, Medium 20, Hard 30, counting both players; Expert never), it steers toward the usual repetition draw, more firmly the longer
 // nothing happens, unless it sees a real way to win. (Not a rule: the person can always play on.)
 function settle(hist, opts, level) {
   if (board.hand[0] > 0 || board.hand[1] > 0) return opts;
   let last = -1; for (let i = 0; i < hist.length; i++) if (hist[i] !== PASS && mFrom(hist[i]) < 0) last = i;
   const quiet = hist.length - 1 - last;
-  const after = { 1: 20, 2: 40, 3: 60 }[level] ?? 40; // quiet plies: Easy 10 moves each, Medium 20, Hard 30
+  const after = { 1: 10, 2: 20, 3: 30 }[level] ?? 30; // quiet turns (both players counted): Easy 10, Medium 20, Hard 30
   return quiet < after ? opts : Object.assign({}, opts, { noise: 0, drawScore: -Math.min(400, 5 * (quiet - after)) });
 }
 function askBot(hist, level, done) {
