@@ -54,7 +54,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;fl
 <style>
 main{display:grid;grid-template-columns:260px minmax(0,1fr) 270px;gap:16px;padding:16px clamp(16px,3vw,32px) 32px;max-width:1440px;margin:0 auto}
 @media(max-width:1020px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#boardWrap{grid-column:1/-1;order:-1}}
-@media(max-width:620px){main{grid-template-columns:minmax(0,1fr);padding:10px 10px 32px;gap:12px}#setup{order:2}#boardWrap{min-height:0}#board{flex:none;height:min(52vh,460px);min-height:260px}#boardWrap .res{padding:8px 12px;gap:4px;background:var(--panel)}#boardWrap #res0{border-bottom:1px solid var(--line)}#boardWrap #res1{border-top:1px solid var(--line)}#boardWrap .stack{gap:3px;min-height:25px}#boardWrap .rp{width:21px;height:24px;padding:1.5px}#boardWrap .rhead b,#boardWrap .rhead span{font-size:13px}#thinking{bottom:auto;top:60px}header{padding:8px 10px;gap:8px}.brand svg{width:48px;height:48px}.brand h1{font-size:24px}.brand p{font-size:13px}.kanji{font-size:14px}.tools{gap:6px}.tools .tb{min-height:36px;padding:0 12px;font-size:14px}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr);padding:10px 10px 32px;gap:12px}#setup{order:2}#boardWrap{min-height:0}#board{flex:none;height:min(52vh,460px);min-height:260px}#boardWrap .res{padding:8px 12px;gap:4px;background:var(--panel)}#boardWrap #res0{border-bottom:1px solid var(--line)}#boardWrap #res1{border-top:1px solid var(--line)}#boardWrap .stack{gap:3px;min-height:25px}#boardWrap .rp,#boardWrap .rslot{width:21px;height:24px;padding:1.5px}#boardWrap .rhead b,#boardWrap .rhead span{font-size:13px}#thinking{bottom:auto;top:60px}header{padding:8px 10px;gap:8px}.brand svg{width:48px;height:48px}.brand h1{font-size:24px}.brand p{font-size:13px}.kanji{font-size:14px}.tools{gap:6px}.tools .tb{min-height:36px;padding:0 12px;font-size:14px}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .card h2{margin:0;font-size:15px;font-weight:700}
 .lab{font-size:13px;color:var(--mut);margin-bottom:6px}
@@ -105,6 +105,17 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   .last{fill:var(--acc);pointer-events:none}
   .lastring{fill:none;stroke:var(--acc);stroke-width:3.5;pointer-events:none}
   .last.bl{fill:var(--blue)}.lastring.bl{stroke:var(--blue)}
+  .from{fill:var(--acc);fill-opacity:.07;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:5 5;stroke-opacity:.6;pointer-events:none;animation:fromIn .45s ease-out}
+  .fromdot{fill:var(--acc);opacity:.45;pointer-events:none;animation:fromIn .45s ease-out}
+  .trail{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linecap:round;stroke-dasharray:1 8;opacity:.5;pointer-events:none;animation:trail 1.6s linear infinite}
+  .from.bl,.fromdot.bl{fill:var(--blue);stroke:var(--blue)}.trail.bl{stroke:var(--blue)}
+  @keyframes fromIn{from{opacity:0}}
+  @keyframes trail{to{stroke-dashoffset:-18}}
+  .rslot{width:30px;height:34px;display:block;animation:fromIn .45s ease-out}
+  .rslot polygon{fill:var(--acc);fill-opacity:.08;stroke:var(--acc);stroke-width:1.6;stroke-dasharray:3 3;stroke-opacity:.7}
+  .rslot circle{fill:var(--acc);opacity:.45}
+  .rslot.bl polygon{fill:var(--blue);stroke:var(--blue)}.rslot.bl circle{fill:var(--blue)}
+  @media (prefers-reduced-motion:reduce){.from,.fromdot,.trail,.rslot{animation:none}}
   .num{font-size:17px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   .num.w{fill:#161616}.num.b{fill:var(--wp)}
   .grid{fill:none;stroke:var(--line);stroke-width:1.2;opacity:.55;pointer-events:none}
@@ -765,6 +776,13 @@ function render() {
     h += `<polygon class="${cls}" data-c="${p}" points="${hexPts(x, y, S * 0.93)}"${mine ? ` tabindex="0" role="button" aria-label="${NAMES[c]} piece ${ids.get(p)?.slice(1) ?? ''}"` : ''}/>`;
     if (showNums && ids.has(p)) h += `<text class="num ${c ? 'b' : 'w'}" x="${x}" y="${y}">${ids.get(p).slice(1)}</text>`;
   }
+  // where the last piece came from: a faded outline + dot where it stood, and a dotted trail to where it went
+  if (last !== PASS && !over && mFrom(last) >= 0) {
+    const [fx, fy] = pos(mFrom(last), ref), [tx, ty] = pos(mTo(last), ref), bl = board.side === 0 ? ' bl' : '';
+    const d = Math.hypot(tx - fx, ty - fy) || 1, ux = (tx - fx) / d, uy = (ty - fy) / d, gap = showNums ? 17 : 9;
+    h += `<polygon class="from${bl}" points="${hexPts(fx, fy, S * 0.86)}"/><circle class="fromdot${bl}" cx="${fx}" cy="${fy}" r="5"/>`;
+    if (d > 2 * gap) h += `<line class="trail${bl}" x1="${fx + ux * gap}" y1="${fy + uy * gap}" x2="${tx - ux * gap}" y2="${ty - uy * gap}"/>`;
+  }
   if (last !== PASS && !over) { const [x, y] = pos(mTo(last), ref); const bl = board.side === 0 ? ' bl' : ''; h += showNums ? `<circle class="lastring${bl}" cx="${x}" cy="${y}" r="15"/>` : `<circle class="last${bl}" cx="${x}" cy="${y}" r="5"/>`; }
   for (const t of targets) { const [x, y] = pos(t, ref); h += `<polygon class="tg${board.ply === 0 ? ' first' : board.side ? ' bl' : ''}" data-t="${t}" points="${hexPts(x, y, S * 0.86)}" tabindex="0" role="button" aria-label="Move here"/>`; }
   svg.innerHTML = h;
@@ -781,11 +799,12 @@ function render() {
   $('sdot').style.background = dot ? 'var(--bp)' : 'var(--wp)';
   $('sdot').style.boxShadow = `0 0 0 2px ${dot ? 'var(--bpe)' : '#161616'}`;
   $('thinking').textContent = thinking ? 'Bot is thinking…' : '';
-  // reserves
+  // reserves: if the last move was a placement, leave a faded slot (with the last-move dot) where that piece came from
+  const placedFrom = last !== PASS && !over && mFrom(last) < 0 ? board.side ^ 1 : -1;
   for (let c = 0; c < 2; c++) {
     const canPlace = mineTurn && board.side === c && board.placements().length > 0;
     $('res' + c).innerHTML = `<div class="rhead"><b>${NAMES[c]}${st.mode === 'bot' ? (c === st.human ? ' (you)' : ' (bot)') : ''}</b><span>${board.hand[c]} in reserve</span></div>
-      <div class="stack ${c ? 'b' : 'w'}">${Array.from({ length: board.hand[c] }, (_, i) => `<button class="rp" type="button" data-place="${c}" aria-label="Place a ${NAMES[c]} piece" aria-pressed="${sel?.type === 'place' && !sel.auto && board.side === c && i === board.hand[c] - 1}" ${canPlace ? '' : 'disabled'}></button>`).join('')}</div>`;
+      <div class="stack ${c ? 'b' : 'w'}">${Array.from({ length: board.hand[c] }, (_, i) => `<button class="rp" type="button" data-place="${c}" aria-label="Place a ${NAMES[c]} piece" aria-pressed="${sel?.type === 'place' && !sel.auto && board.side === c && i === board.hand[c] - 1}" ${canPlace ? '' : 'disabled'}></button>`).join('')}${placedFrom === c ? `<svg class="rslot${c ? ' bl' : ''}" viewBox="0 0 30 34" aria-hidden="true"><polygon points="15,1.5 28.5,9 28.5,25 15,32.5 1.5,25 1.5,9"/><circle cx="15" cy="17" r="3.6"/></svg>` : ''}</div>`;
   }
   // log
   let lg = '';
