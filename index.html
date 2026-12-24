@@ -951,12 +951,13 @@ $('modeSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const v = b.dataset.v;
   if (v === 'pvp' || !st.hist.length || over) {
+    if (!st.hist.length || over || !(st.hist.length > (st.mode === 'bot' && st.human === 1 ? 1 : 0))) { st.hist = []; st.agreed = st.resigned = undefined; }
     st.mode = v; st.nextMode = undefined; clearTimeout(botTimer); jobId++; thinking = false;
     sel = null; targets = []; rebuild(); render(); save(); schedule();
   } else { st.nextMode = v; save(); render(); }
 });
 // Your colour applies from the next new game, so switching it never interrupts or starts a game.
-$('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; st.human = +b.dataset.v; st.nextHuman = undefined; clearTimeout(botTimer); jobId++; thinking = false; sel = null; targets = []; rebuild(); render(); save(); schedule(); });
+$('sideSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; st.human = +b.dataset.v; st.nextHuman = undefined; st.hist = []; st.agreed = st.resigned = undefined; clearTimeout(botTimer); jobId++; thinking = false; sel = null; targets = []; rebuild(); render(); save(); schedule(); });
 $('level').addEventListener('change', e => { st.level = +e.target.value; store('level', st.level); save(); render(); });
 $('newBtn').addEventListener('click', () => askNew(() => {}));
 $('numsChk').addEventListener('change', e => { showNums = e.target.checked; store('nums', showNums ? '1' : '0'); render(); });
