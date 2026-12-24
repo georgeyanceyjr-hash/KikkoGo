@@ -83,7 +83,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
       </select>
     </div>
     <div class="row"><button class="btn main" id="newBtn" type="button">New game</button><button class="btn" id="undoBtn" type="button">Takeback</button></div>
-    <button class="btn" id="drawBtn" type="button" hidden>Agree to draw</button>
+    <div class="row" id="pvpRow" hidden><button class="btn" id="drawBtn" type="button">Agree to draw</button><button class="btn" id="resignBtn" type="button">Resign</button></div>
     <div class="opts"><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="tgChk" checked> Show possible moves</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="lastChk" checked> Show last move</label><label class="sw" style="font-size:14px;min-height:40px"><input type="checkbox" id="numsChk"> Show piece numbers</label></div>
   </section>
 
@@ -154,7 +154,7 @@ select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line
   #log li{display:contents}
   @media(min-width:1021px){#movesBox{flex:1 1 0;min-height:0;display:flex;flex-direction:column}#log{flex:1 1 0;min-height:140px;max-height:none;align-content:start}}
   #log .n{color:var(--mut)}
-  #drawBtn{width:100%;flex:none;margin-top:-6px}
+  #pvpRow{margin-top:-6px}#pvpRow[hidden]{display:none}#pvpRow .btn{white-space:nowrap;padding:0 8px;font-size:14.5px}
   #log .result span{grid-column:1/-1;font-weight:700;margin-top:6px;padding-top:7px;border-top:1px solid var(--line)}
   </style>
   <section class="card" aria-label="Reserves and moves">
@@ -188,6 +188,12 @@ dialog li{margin-bottom:8px}
   <h2 id="cdTitle">Agree to a draw?</h2>
   <p style="margin:0 0 16px;color:var(--mut)">Both players agree to end the game as a draw.</p>
   <div class="row"><button class="btn" id="cdKeep" type="button">Keep playing</button><button class="btn main" id="cdGo" type="button">Yes, draw</button></div>
+</dialog>
+
+<dialog id="confirmResign" aria-labelledby="crTitle">
+  <h2 id="crTitle">Resign?</h2>
+  <p id="crText" style="margin:0 0 16px;color:var(--mut)"></p>
+  <div class="row"><button class="btn" id="crKeep" type="button">Keep playing</button><button class="btn main" id="crGo" type="button">Resign</button></div>
 </dialog>
 
 <dialog id="confirmNew" aria-labelledby="cnTitle">
@@ -703,6 +709,7 @@ function rebuild() {
   for (const m of st.hist) { record(m); board.make(m); bump(); checkEnd(true); }
   if (!over) checkEnd(true);
   if (!over && st.mode === 'pvp' && st.agreed === st.hist.length) over = { kind: 'draw', why: 'agreed', cells: [] };
+  if (!over && st.mode === 'pvp' && st.resigned && st.resigned.at === st.hist.length) over = { kind: 'win', winner: st.resigned.by ^ 1, why: 'resign', cells: [] };
 }
 // how many turns in a row the player who just moved has had to pass
 function passRun() { const n = notes.length; let k = 0; for (let i = n - 1; i >= 0 && st.hist[i] === PASS; i -= 2) k++; return k; }
@@ -741,11 +748,11 @@ function schedule() {
     askBot(st.hist.slice(), st.level, m => { thinking = false; play(m); });
   }
 }
-function newGame() { clearTimeout(botTimer); jobId++; thinking = false; if (st.nextHuman === 0 || st.nextHuman === 1) st.human = st.nextHuman; if (st.nextMode === 'bot' || st.nextMode === 'pvp') st.mode = st.nextMode; st.hist = []; st.agreed = undefined; sel = null; targets = []; rebuild(); render(); save(); schedule(); }
+function newGame() { clearTimeout(botTimer); jobId++; thinking = false; if (st.nextHuman === 0 || st.nextHuman === 1) st.human = st.nextHuman; if (st.nextMode === 'bot' || st.nextMode === 'pvp') st.mode = st.nextMode; st.hist = []; st.agreed = st.resigned = undefined; sel = null; targets = []; rebuild(); render(); save(); schedule(); }
 function undo() {
   if (thinking || !st.hist.length) return;
   clearTimeout(botTimer);
-  st.hist.pop(); st.agreed = undefined;
+  st.hist.pop(); st.agreed = st.resigned = undefined;
   if (st.mode === 'bot') while (st.hist.length && (st.hist.length % 2) !== st.human) st.hist.pop();
   sel = null; targets = []; rebuild(); render(); save(); schedule();
 }
@@ -804,7 +811,7 @@ function render() {
   // status
   let txt, dot = board.side;
   if (over) {
-    if (over.kind === 'win') { txt = `${NAMES[over.winner]} wins: a ${NAMES[over.winner ^ 1]} piece is surrounded`; dot = over.winner; }
+    if (over.kind === 'win') { txt = over.why === 'resign' ? `${NAMES[over.winner]} wins: ${NAMES[over.winner ^ 1]} resigned` : `${NAMES[over.winner]} wins: a ${NAMES[over.winner ^ 1]} piece is surrounded`; dot = over.winner; }
     else txt = over.why === 'both' ? 'Draw: a piece of each colour surrounded on the same move' : over.why === 'repeat' ? 'Draw: same position three times' : over.why === 'passes' ? 'Draw: a player had to pass 30 turns in a row' : over.why === 'agreed' ? 'Draw by agreement' : 'Draw: neither player can move';
   } else if (!thinking && board.ply >= 2 && !board.moves().length) txt = `${NAMES[board.side]} has no legal move and passes`;
   else txt = `${NAMES[board.side]}’s turn` + (st.mode === 'bot' ? (board.side === st.human ? ' (you)' : ' (bot)') : '');
@@ -828,12 +835,12 @@ function render() {
   }
   if (over) {
     const score = over.kind === 'win' ? (over.winner ? '0–1' : '1–0') : '½–½';
-    const why = over.kind === 'win' ? `${NAMES[over.winner]} wins` : over.why === 'both' ? 'Draw: both surrounded' : over.why === 'repeat' ? 'Draw: repetition' : over.why === 'passes' ? 'Draw: 30 passes' : over.why === 'agreed' ? 'Draw: agreed' : 'Draw: no moves';
+    const why = over.kind === 'win' ? (over.why === 'resign' ? `${NAMES[over.winner ^ 1]} resigned` : `${NAMES[over.winner]} wins`) : over.why === 'both' ? 'Draw: both surrounded' : over.why === 'repeat' ? 'Draw: repetition' : over.why === 'passes' ? 'Draw: 30 passes' : over.why === 'agreed' ? 'Draw: agreed' : 'Draw: no moves';
     lg += `<li class="result"><span>${score}&emsp;${why}</span></li>`;
   }
   $('log').innerHTML = lg; $('log').scrollTop = 1e6;
   $('undoBtn').disabled = thinking || !st.hist.length;
-  $('drawBtn').hidden = !(st.mode === 'pvp' && !over && st.hist.length >= 2);
+  $('pvpRow').hidden = !(st.mode === 'pvp' && !over && st.hist.length >= 2);
   // controls
   const nm = st.nextMode === 'bot' || st.nextMode === 'pvp' ? st.nextMode : st.mode;
   for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', b.dataset.v === nm);
@@ -942,6 +949,9 @@ $('tgChk').addEventListener('change', e => { $('board').classList.toggle('notg',
 $('undoBtn').addEventListener('click', undo);
 $('drawBtn').addEventListener('click', () => { if (st.mode === 'pvp' && !over) $('confirmDraw').showModal(); });
 $('cdKeep').addEventListener('click', () => $('confirmDraw').close());
+$('resignBtn').addEventListener('click', () => { if (st.mode !== 'pvp' || over) return; $('crTitle').textContent = `${NAMES[board.side]} resigns?`; $('crText').textContent = `${NAMES[board.side ^ 1]} wins the game.`; $('confirmResign').showModal(); });
+$('crKeep').addEventListener('click', () => $('confirmResign').close());
+$('crGo').addEventListener('click', () => { $('confirmResign').close(); if (st.mode !== 'pvp' || over) return; st.resigned = { by: board.side, at: st.hist.length }; sel = null; targets = []; rebuild(); SND.win(); render(); save(); schedule(); });
 $('cdGo').addEventListener('click', () => { $('confirmDraw').close(); if (st.mode !== 'pvp' || over) return; st.agreed = st.hist.length; sel = null; targets = []; rebuild(); SND.draw(); render(); save(); schedule(); });
 $('rulesBtn').addEventListener('click', () => $('rules').showModal());
 $('rulesClose').addEventListener('click', () => $('rules').close());
@@ -973,7 +983,7 @@ function start(data) {
   soundOn = load('sound') !== '0';
   showNums = load('nums') === '1'; $('numsChk').checked = showNums; showLast = load('last') !== '0'; $('lastChk').checked = showLast; { const t = load('tg') !== '0'; $('tgChk').checked = t; $('board').classList.toggle('notg', !t); }
   const lv = +load('level'); if (lv >= 1 && lv <= 4) st.level = lv;
-  if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(Number.isFinite), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined, agreed: Number.isFinite(data.agreed) ? data.agreed : undefined };
+  if (data && Array.isArray(data.hist)) st = { hist: data.hist.filter(Number.isFinite), mode: data.mode === 'pvp' ? 'pvp' : 'bot', human: data.human ? 1 : 0, level: [1, 2, 3, 4].includes(data.level) ? data.level : st.level, nextHuman: data.nextHuman === 1 ? 1 : data.nextHuman === 0 ? 0 : undefined, nextMode: data.nextMode === 'pvp' || data.nextMode === 'bot' ? data.nextMode : undefined, agreed: Number.isFinite(data.agreed) ? data.agreed : undefined, resigned: data.resigned && Number.isFinite(data.resigned.at) ? { by: data.resigned.by ? 1 : 0, at: data.resigned.at } : undefined };
   drawTools(); rebuild(); render(); save(); schedule();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
