@@ -722,7 +722,7 @@ function rebuild() {
 // How many turns in a row player c has passed (counting back from their latest turn).
 function passesOf(c) { const h = st.hist; let k = 0; for (let i = h.length - 1; i >= 0; i--) if (i % 2 === c) { if (h[i] === PASS) k++; else break; } return k; }
 // The warning shown near the 20-pass draw: 3, 2, 1 passes to go.
-function passWarn(c, n) { const left = 20 - n; return left >= 1 && left <= 3 ? ` · draw if ${NAMES[c]} passes ${left === 1 ? 'once more' : left + ' more times'}` : ''; }
+function passWarn(c, n) { const left = 20 - n; return left >= 1 && left <= 3 ? ` · draw if ${NAMES[c]} must pass ${left === 1 ? 'once more' : left + ' more times'}` : ''; }
 function passRun() { const n = notes.length; let k = 0; for (let i = n - 1; i >= 0 && st.hist[i] === PASS; i -= 2) k++; return k; }
 function bump() { const k = board.key(); reps.set(k, (reps.get(k) || 0) + 1); return reps.get(k); }
 function checkEnd(quiet) {
