@@ -840,7 +840,8 @@ function render() {
   }
   $('log').innerHTML = lg; $('log').scrollTop = 1e6;
   $('undoBtn').disabled = thinking || !st.hist.length;
-  $('pvpRow').hidden = !(st.mode === 'pvp' && !over && st.hist.length >= 2);
+  $('pvpRow').hidden = st.mode !== 'pvp'; // always shown in Friend games, usable once both players have moved
+  $('drawBtn').disabled = $('resignBtn').disabled = !!over || st.hist.length < 2;
   // controls
   const nm = st.nextMode === 'bot' || st.nextMode === 'pvp' ? st.nextMode : st.mode;
   for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', b.dataset.v === nm);
