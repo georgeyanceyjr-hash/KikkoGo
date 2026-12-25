@@ -218,6 +218,7 @@ for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) for (let d = 0; d < 6; d
 const ORIGIN = ix(0, 0);
 const seen = new Int32Array(C); let gen = 0; // visit stamps; reset well before they outgrow the Int32 array (a long session hit that)
 const PASS = -1;
+const PASSDRAW = 20; // a player having to pass this many turns in a row: draw
 const mPlace = to => to, mMove = (a, b) => (a + 1) * C + b;
 const mFrom = m => Math.floor(m / C) - 1, mTo = m => m % C;
 
@@ -229,7 +230,7 @@ for (let i = 0; i < C * 2; i++) { Z1[i] = rnd(); Z2[i] = rnd(); }
 const ZS1 = rnd(), ZS2 = rnd();
 
 class Board {
-  constructor() { this.cell = new Uint8Array(C); this.pcs = [[], []]; this.hand = [HAND, HAND]; this.side = 0; this.ply = 0; this.h1 = 0; this.h2 = 0; }
+  constructor() { this.cell = new Uint8Array(C); this.pcs = [[], []]; this.hand = [HAND, HAND]; this.side = 0; this.ply = 0; this.h1 = 0; this.h2 = 0; this.pr = [0, 0]; this.prs = []; }
   total() { return this.pcs[0].length + this.pcs[1].length; }
   occN(c) { let n = 0; for (let d = 0; d < 6; d++) if (this.cell[NB[c * 6 + d]]) n++; return n; }
   canLift(p) {
@@ -319,6 +320,7 @@ class Board {
   take(c) { const col = this.cell[c], k = c * 2 + col - 1; this.h1 ^= Z1[k]; this.h2 ^= Z2[k]; this.cell[c] = 0; }
   make(m) {
     const me = this.side + 1;
+    this.prs.push(this.pr[this.side]); this.pr[this.side] = m === PASS ? this.pr[this.side] + 1 : 0;
     if (m !== PASS) {
       const a = mFrom(m), b = mTo(m);
       if (a < 0) { this.put(b, me); this.pcs[this.side].push(b); this.hand[this.side]--; }
@@ -328,6 +330,7 @@ class Board {
   }
   unmake(m) {
     this.side ^= 1; this.ply--; this.h1 ^= ZS1; this.h2 ^= ZS2;
+    this.pr[this.side] = this.prs.pop();
     if (m === PASS) return;
     const a = mFrom(m), b = mTo(m);
     if (a < 0) { this.take(b); this.pcs[this.side].pop(); this.hand[this.side]++; }
@@ -338,7 +341,7 @@ class Board {
     for (let c = 0; c < 2; c++) for (const p of this.pcs[c]) if (this.occN(p) === 6) r[c].push(p);
     return r;
   }
-  clone() { const c = new Board(); c.cell.set(this.cell); c.pcs = [this.pcs[0].slice(), this.pcs[1].slice()]; c.hand = this.hand.slice(); c.side = this.side; c.ply = this.ply; c.h1 = this.h1; c.h2 = this.h2; return c; }
+  clone() { const c = new Board(); c.cell.set(this.cell); c.pcs = [this.pcs[0].slice(), this.pcs[1].slice()]; c.hand = this.hand.slice(); c.side = this.side; c.ply = this.ply; c.h1 = this.h1; c.h2 = this.h2; c.pr = this.pr ? this.pr.slice() : [0, 0]; return c; }
   key() { return this.pcs[0].slice().sort().join(',') + '|' + this.pcs[1].slice().sort().join(',') + '|' + this.hand + '|' + this.side; }
 }
 
@@ -516,6 +519,7 @@ function threatened(b) {
 function search(b, depth, alpha, beta, ply, path, ext = 0, lastTo = -1, nullOk = true) {
   if ((++nodes & 63) === 0 && Date.now() > deadline) throw ABORT;
   const t = lastTo === -2 ? null : lastTo >= 0 ? terminalAt(b, lastTo) : terminal(b); if (t !== null) return t;
+  if (b.pr[b.side ^ 1] >= PASSDRAW) return b.side === rootSide ? -contempt : contempt; // the rule: 20 passes in a row is a draw
   if (ply > 0 && (path.has(b.h1) || rootPath.has(b.h1))) return b.side === rootSide ? -contempt : contempt; // repetition: a draw, which the bot dislikes
   if (depth <= 0) {
     if (winNow(b)) return WIN - b.ply - 1;
@@ -532,7 +536,7 @@ function search(b, depth, alpha, beta, ply, path, ext = 0, lastTo = -1, nullOk =
   }
   // null move: if passing still leaves us at or above beta, a real move surely does too
   if (P.nmp && nullOk && depth >= 3 && ply > 0 && beta < WIN / 2 && beta > -WIN / 2 && !threatened(b)) {
-    b.make(PASS);
+    const pr0 = b.pr[b.side]; b.make(PASS); b.pr[b.side ^ 1] = pr0;
     const v = -search(b, depth - 1 - P.nmp, -beta, -beta + 1, ply + 1, path, ext, -2, false);
     b.unmake(PASS);
     if (v >= beta) return v;
