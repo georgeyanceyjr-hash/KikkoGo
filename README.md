@@ -40,7 +40,7 @@ The bot lives in [`engine.js`](engine.js), plain JavaScript with no dependencies
 - Alpha-beta search with iterative deepening, a transposition table and killer moves
 - An extra ply of search when one of your own pieces is about to be closed in
 - Articulation points (Tarjan) to find which pieces can move without splitting the group
-- A small neural network judges positions: each piece is described by its six neighbours, and the network was trained on ~100,000 positions scored by 1-second searches (it beat the earlier hand-tuned evaluation 190–86), then retrained on ~12,000 games it played against itself
+- A small neural network judges positions: each piece is described by its six neighbours, and the network was trained on ~100,000 positions scored by 1-second searches (it beat the earlier hand-tuned evaluation 190–86), then retrained on ~22,000 games it played against itself
 - Search settings tuned by SPSA over thousands of self-play games
 
 ## Is it balanced?
